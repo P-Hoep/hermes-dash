@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path
+        android:fillColor="#070913"
+        android:pathData="M0,0h320v180h-320z" />
+    <path
+        android:fillColor="#131932"
+        android:pathData="M14,14h292a14,14 0,0 1,14 14v124a14,14 0,0 1,-14 14h-292a14,14 0,0 1,-14 -14v-124a14,14 0,0 1,14 -14z"
+        android:strokeWidth="2"
+        android:strokeColor="#7C5CFF" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M62,56h72a10,10 0,0 1,10 10v44a10,10 0,0 1,-10 10h-72a10,10 0,0 1,-10 -10v-44a10,10 0,0 1,10 -10z"
+        android:strokeWidth="4"
+        android:strokeColor="#22D3EE" />
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M84,84m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+    <path
+        android:fillColor="#7C5CFF"
+        android:pathData="M112,84m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M82,99c6,6 26,6 32,0"
+        android:strokeWidth="4"
+        android:strokeColor="#7C5CFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M82,130h32"
+        android:strokeWidth="4"
+        android:strokeColor="#22D3EE"
+        android:strokeLineCap="round" />
+    <!-- Stylized H + pulse bars representing Hermes Display -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M170,62h8v24h24v-24h8v56h-8v-24h-24v24h-8z" />
+    <path
+        android:fillColor="#7C5CFF"
+        android:pathData="M224,74h48v7h-48z" />
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M224,89h36v7h-36z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M224,104h44v6h-44z" />
+</vector>

@@ -1,0 +1,15 @@
+node_modules/
+server/node_modules/
+server/data/
+data/
+private/
+.env
+*.apk
+!android/dist/*.apk
+__pycache__/
+*.pyc
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.DS_Store

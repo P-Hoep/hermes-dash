@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hermes Display — Sign In</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070913;
+      --panel: rgba(16, 20, 36, 0.84);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #7c5cff;
+      --accent2: #22d3ee;
+      --danger: #fb7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(124, 92, 255, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(34, 211, 238, 0.18), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 36px 32px;
+      backdrop-filter: blur(24px);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .brand img { width: 44px; height: 44px; }
+    .brand h1 { font-size: 22px; font-weight: 700; letter-spacing: 0.02em; }
+    .brand p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    input {
+      width: 100%;
+      padding: 13px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(8, 11, 22, 0.78);
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 18px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.22);
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: 0;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #060913;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    button:hover { opacity: 0.94; }
+    button:active { transform: scale(0.99); }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .error {
+      min-height: 20px;
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--danger);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <form class="card" id="login-form" autocomplete="on">
+    <div class="brand">
+      <img src="/favicon.svg" alt="Hermes Display">
+      <div>
+        <h1>Hermes Display</h1>
+        <p>Sign in to view the shared live surface</p>
+      </div>
+    </div>
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit" id="submit-btn">Open Display</button>
+    <div class="error" id="error" role="alert"></div>
+  </form>
+  <script>
+    const form = document.getElementById('login-form');
+    const errEl = document.getElementById('error');
+    const btn = document.getElementById('submit-btn');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errEl.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Signing in…';
+      try {
+        const res = await fetch('/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            username: document.getElementById('username').value.trim(),
+            password: document.getElementById('password').value,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Authentication failed');
+        }
+        window.location.replace('/');
+      } catch (err) {
+        errEl.textContent = err.message || 'Sign in failed';
+        btn.disabled = false;
+        btn.textContent = 'Open Display';
+      }
+    });
+  </script>
+</body>
+</html>

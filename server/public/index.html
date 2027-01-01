@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Hermes Display</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/app/styles.css?v=21">
+</head>
+<body class="theme-dark">
+  <div id="app-root">
+    <div id="bg-image-layer"></div>
+
+    <section id="ambient-overlay" class="ambient-overlay">
+      <div class="ambient-metro-card">
+        <div class="ambient-metro-top">
+          <div class="ambient-metro-mark" id="ambient-orb" aria-hidden="true">
+            <span class="m1"></span><span class="m2"></span>
+            <span class="m3"></span><span class="m4"></span>
+          </div>
+          <div class="ambient-brand">
+            <span class="ambient-title" id="ambient-title">HERMES DISPLAY</span>
+            <span class="ambient-subtitle" id="ambient-subtitle">Connecting to live tiles…</span>
+          </div>
+        </div>
+        <div class="ambient-clock" id="ambient-clock">12:00</div>
+        <div class="ambient-date" id="ambient-date"></div>
+        <div class="ambient-metro-bar"><span></span></div>
+      </div>
+    </section>
+
+    <main id="scene-stage" class="scene-stage" aria-live="polite"></main>
+    <div id="overlay-stage" class="overlay-stage"></div>
+    <div id="avatar-layer" class="avatar-layer hidden"></div>
+    <div id="notification-layer" class="notification-layer"></div>
+    <canvas id="effects-canvas"></canvas>
+    <div id="effect-banner" class="effect-banner hidden"></div>
+
+    <!-- Expanded Fullscreen Tile Controls -->
+    <div id="expand-bar" class="expand-bar hidden">
+      <button id="expand-prev" class="expand-btn" title="Previous tile (Left)">◀</button>
+      <button id="expand-next" class="expand-btn" title="Next tile (Right)">▶</button>
+      <button id="expand-close" class="expand-btn expand-close" title="Close (Esc / Back)">✕ Close</button>
+    </div>
+
+    <!-- Per-device Dimmer Overlay -->
+    <div id="local-dim-layer" class="local-dim-layer"></div>
+
+    <!-- Bottom-Right Action Pill -->
+    <div id="status-pill" class="status-pill connecting">
+      <span class="status-dot"></span>
+      <span id="status-text">Connecting…</span>
+      <button id="ask-btn" class="pill-btn" title="Ask Hermes silently (/)">💬</button>
+      <button id="settings-btn" class="pill-btn" title="Display Settings (S)">⚙</button>
+      <button id="fullscreen-btn" class="pill-btn" title="Fullscreen">⛶</button>
+      <button id="logout-btn" class="pill-btn" title="Sign out">⏻</button>
+    </div>
+  </div>
+
+  <!-- Silent Ask Hermes Modal (kept outside filter-inverted root or clean modal layer) -->
+  <div id="ask-modal" class="hd-modal hidden" role="dialog" aria-modal="true" aria-label="Ask Hermes Silently">
+    <div class="hd-modal-card hd-ask-card">
+      <div class="hd-modal-hdr">
+        <div>
+          <h3>Ask Hermes Silently</h3>
+          <p class="hd-muted">Updates TV tiles directly — zero Echo audio playback</p>
+        </div>
+        <button id="ask-close" class="hd-icon-btn" title="Close">✕</button>
+      </div>
+      <form id="ask-form" class="hd-ask-form">
+        <input id="ask-input" type="text" placeholder="e.g. Show NASA picture of the day, Beszel server stats, and space Jeopardy..." autocomplete="off" />
+        <button id="ask-submit" type="submit" class="hd-btn hd-btn-primary">Ask</button>
+      </form>
+      <div id="ask-status" class="hd-ask-status hidden"></div>
+    </div>
+  </div>
+
+  <!-- Global & Local Settings Modal (Remote + Mouse Navigable) -->
+  <div id="settings-modal" class="hd-modal hidden" role="dialog" aria-modal="true" aria-label="Display Settings">
+    <div class="hd-modal-card hd-settings-card">
+      <div class="hd-modal-hdr">
+        <div class="hd-tabs" role="tablist">
+          <button class="hd-tab active" data-tab="tiles" role="tab">Tiles</button>
+          <button class="hd-tab" data-tab="bot" role="tab">Bot Prompt &amp; Profile</button>
+          <button class="hd-tab" data-tab="apikeys" role="tab">API Keys</button>
+          <button class="hd-tab" data-tab="local" role="tab">This Device</button>
+        </div>
+        <button id="settings-close" class="hd-icon-btn" title="Close (Esc)">✕</button>
+      </div>
+
+      <!-- TAB 1: TILES (GLOBAL ENABLE/DISABLE, PREVIEW, BOT-MADE DELETE) -->
+      <div id="tab-tiles" class="hd-tab-pane">
+        <div class="hd-toolbar">
+          <input id="tile-search" type="search" placeholder="Search tiles by name, slug, or tag..." />
+          <div class="hd-filter-pills">
+            <button class="hd-chip active" data-filter="all">All</button>
+            <button class="hd-chip" data-filter="enabled">Enabled</button>
+            <button class="hd-chip" data-filter="disabled">Disabled</button>
+            <button class="hd-chip" data-filter="agent">Bot-Made</button>
+          </div>
+          <span id="tile-counts" class="hd-muted"></span>
+        </div>
+        <div class="hd-tiles-layout">
+          <div id="tile-list" class="hd-tile-list"></div>
+          <div id="tile-preview-pane" class="hd-preview-pane">
+            <div class="hd-preview-hdr">
+              <strong id="preview-title">Select a tile to preview</strong>
+              <span id="preview-slug" class="hd-muted"></span>
+            </div>
+            <div class="hd-preview-stage" id="preview-stage">
+              <div class="hd-muted" style="padding:20px;text-align:center;">Click Preview on any tile to see how it looks live.</div>
+            </div>
+            <div id="preview-desc" class="hd-preview-desc"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: GLOBAL BOT PROMPT & VOICE PROFILE -->
+      <div id="tab-bot" class="hd-tab-pane hidden">
+        <div class="hd-form-group">
+          <label for="voice-profile-input">Voice Assistant User Profile (Global)</label>
+          <div class="hd-profile-chips" id="profile-chips">
+            <button type="button" class="hd-chip" data-profile="default">Default</button>
+            <button type="button" class="hd-chip" data-profile="family">Family</button>
+            <button type="button" class="hd-chip" data-profile="work">Work</button>
+            <button type="button" class="hd-chip" data-profile="guest">Guest</button>
+          </div>
+          <input id="voice-profile-input" type="text" placeholder="e.g. default, family, or custom profile..." />
+        </div>
+
+        <div class="hd-form-group">
+          <label for="director-prompt-input">Dashboard Bot Custom Prompt Adjunct (Global)</label>
+          <p class="hd-muted">Appended live to the dashboard-building bot whenever it picks and arranges tiles.</p>
+          <textarea id="director-prompt-input" rows="5" placeholder="e.g. Favor rich photography, NASA space shots, and clean telemetry. Keep text punchy and avoid cluttered lists."></textarea>
+        </div>
+
+        <div class="hd-form-group">
+          <label>Global Default Theme Palette, Mode &amp; Color Profile (Hermes can also set these)</label>
+          <div class="hd-inline-row">
+            <select id="global-palette-select">
+              <option value="metro">Metro</option>
+              <option value="obsidian">Obsidian</option>
+              <option value="nordic">Nordic</option>
+              <option value="sunset">Sunset</option>
+              <option value="forest">Forest</option>
+              <option value="cyber">Cyber</option>
+              <option value="pastel">Pastel</option>
+              <option value="monochrome">Monochrome</option>
+              <option value="ocean">Ocean</option>
+              <option value="amber">Amber</option>
+              <option value="rose">Rose</option>
+            </select>
+            <select id="global-mode-select">
+              <option value="dark">Night (Dark)</option>
+              <option value="light">Day (Light)</option>
+              <option value="auto">Auto (Time of Day)</option>
+            </select>
+            <select id="global-filter-select">
+              <option value="none">Color Profile: Natural</option>
+              <option value="grayscale">Black &amp; White</option>
+              <option value="invert">Inverted</option>
+              <option value="grayscale-invert">B&amp;W + Inverted</option>
+              <option value="sepia">Warm Sepia</option>
+              <option value="warm-amber">Cozy Amber</option>
+              <option value="night-red">Night Vision Red</option>
+              <option value="nordic-cool">Nordic Cool</option>
+              <option value="cyber-vivid">Cyber Vivid</option>
+              <option value="muted-matte">Soft Matte</option>
+              <option value="high-contrast">High Contrast</option>
+              <option value="phosphor-green">Phosphor Green</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="hd-form-group">
+          <label for="global-custom-css-input">Global Custom CSS Theme Override (applies to shell &amp; Live Tiles)</label>
+          <textarea id="global-custom-css-input" rows="3" style="font-family:monospace;font-size:12.5px;" placeholder=":root { --accent: #f43f5e; --tile-gap: 4px; --font-family: 'Inter', sans-serif; }"></textarea>
+        </div>
+
+        <div class="hd-actions">
+          <button id="save-bot-settings" class="hd-btn hd-btn-primary">Save Global Settings</button>
+          <span id="bot-save-status" class="hd-muted"></span>
+        </div>
+      </div>
+
+      <!-- TAB 3: API KEYS (GLOBAL, SAVED SERVER-SIDE, UNLOCKS API-GATED TILES) -->
+      <div id="tab-apikeys" class="hd-tab-pane hidden">
+        <p class="hd-muted" style="margin-bottom:12px;">
+          Tiles that require an external API key stay <strong>automatically disabled</strong> until their key is provided here or via environment variables. Keys are saved securely on the server and never sent back in plaintext.
+        </p>
+        <div id="apikey-list" class="hd-apikey-list"></div>
+      </div>
+
+      <!-- TAB 4: THIS DEVICE LOCAL OVERRIDES -->
+      <div id="tab-local" class="hd-tab-pane hidden">
+        <p class="hd-muted" style="margin-bottom:14px;">These settings are stored locally on <strong>this TV / browser only</strong> and override the global appearance without affecting other devices.</p>
+
+        <div class="hd-form-group">
+          <label>Day / Night Override (This Device)</label>
+          <div class="hd-seg-group" id="local-mode-group">
+            <button type="button" class="hd-seg" data-local-mode="global">Follow Global</button>
+            <button type="button" class="hd-seg" data-local-mode="light">Day</button>
+            <button type="button" class="hd-seg" data-local-mode="dark">Night</button>
+            <button type="button" class="hd-seg" data-local-mode="auto">Auto</button>
+          </div>
+        </div>
+
+        <div class="hd-form-group">
+          <label for="local-palette-select">Theme Palette Override (This Device Always Wins)</label>
+          <select id="local-palette-select">
+            <option value="global">Follow Hermes / Global Palette</option>
+            <option value="metro">Force Metro</option>
+            <option value="obsidian">Force Obsidian</option>
+            <option value="nordic">Force Nordic</option>
+            <option value="sunset">Force Sunset</option>
+            <option value="forest">Force Forest</option>
+            <option value="cyber">Force Cyber</option>
+            <option value="pastel">Force Pastel</option>
+            <option value="monochrome">Force Monochrome</option>
+            <option value="ocean">Force Ocean</option>
+            <option value="amber">Force Amber</option>
+            <option value="rose">Force Rose</option>
+          </select>
+        </div>
+
+        <div class="hd-form-group">
+          <label for="local-dim-range">Screen Dimmer: <strong id="local-dim-val">0%</strong></label>
+          <input id="local-dim-range" type="range" min="0" max="75" step="5" value="0" />
+        </div>
+
+        <div class="hd-form-group">
+          <label>Color Profile Override (This Device Always Wins Over Hermes)</label>
+          <div class="hd-seg-group" id="local-filter-group">
+            <button type="button" class="hd-seg" data-local-filter="global">Follow Hermes</button>
+            <button type="button" class="hd-seg" data-local-filter="none">Force Natural</button>
+            <button type="button" class="hd-seg" data-local-filter="grayscale">Black &amp; White</button>
+            <button type="button" class="hd-seg" data-local-filter="invert">Inverted</button>
+            <button type="button" class="hd-seg" data-local-filter="grayscale-invert">B&amp;W + Inverted</button>
+            <button type="button" class="hd-seg" data-local-filter="sepia">Warm Sepia</button>
+            <button type="button" class="hd-seg" data-local-filter="warm-amber">Cozy Amber</button>
+            <button type="button" class="hd-seg" data-local-filter="night-red">Night Red</button>
+            <button type="button" class="hd-seg" data-local-filter="nordic-cool">Nordic Cool</button>
+            <button type="button" class="hd-seg" data-local-filter="cyber-vivid">Cyber Vivid</button>
+            <button type="button" class="hd-seg" data-local-filter="muted-matte">Soft Matte</button>
+            <button type="button" class="hd-seg" data-local-filter="high-contrast">High Contrast</button>
+            <button type="button" class="hd-seg" data-local-filter="phosphor-green">Phosphor Green</button>
+          </div>
+        </div>
+
+        <div class="hd-form-group">
+          <label for="local-custom-css-input">Local Custom CSS Override (This Device Always Wins)</label>
+          <textarea id="local-custom-css-input" rows="3" style="font-family:monospace;font-size:12.5px;" placeholder=":root { --bg: #000000; --tile-gap: 6px; }"></textarea>
+          <div><button type="button" id="apply-local-css" class="hd-btn hd-btn-primary">Apply Local CSS</button></div>
+        </div>
+
+        <div class="hd-actions">
+          <button id="reset-local-settings" class="hd-btn">Reset Device Defaults</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app/renderer.js?v=21"></script></script>
+</body>
+</html>

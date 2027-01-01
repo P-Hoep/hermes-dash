@@ -1,0 +1,47 @@
+services:
+  hermes-dash:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hermes-dash
+    restart: unless-stopped
+    network_mode: bridge
+    environment:
+      PORT: "8460"
+      DATA_DIR: /data
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8460}
+      AUTH_TOKEN_FILE: /run/secrets/auth_token
+      VIEWER_USERS_FILE: /run/secrets/viewer_users.json
+      DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE:-America/Chicago}
+      CHROMIUM_PATH: /usr/bin/chromium
+      SEARXNG_URL: ${SEARXNG_URL:-http://host.docker.internal:8080}
+    env_file:
+      - path: ./private/media-apis.env
+        required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:8460:8460"
+    volumes:
+      - ./data:/data
+      - ${AUTH_TOKEN_FILE:-./private/auth_token}:/run/secrets/auth_token:ro
+      - ${VIEWER_USERS_FILE:-./private/viewer_users.json}:/run/secrets/viewer_users.json:ro
+    shm_size: "512m"
+    security_opt:
+      - no-new-privileges:true
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: hermes-dash-cloudflared
+    restart: unless-stopped
+    network_mode: "service:hermes-dash"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./private/tunnel-token:/run/tunnel-token:ro
+    command: tunnel --no-autoupdate run --token-file /run/tunnel-token
+    depends_on:
+      - hermes-dash
