@@ -196,6 +196,33 @@ async function pollAudiobookshelf() {
   return { mcp_audiobookshelf: payload, audiobook: payload };
 }
 
+const albumArtCache = new Map();
+async function lookupAlbumCover(artist = '', album = '', title = '') {
+  const key = `${artist}|${album || title}`.toLowerCase().trim();
+  if (!key || key === '|') return '';
+  if (albumArtCache.has(key)) return albumArtCache.get(key);
+  try {
+    const term = [artist, album || title].filter(Boolean).join(' ');
+    const r = await fetchTimeout(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&limit=1`,
+      { headers: { Accept: 'application/json' } },
+      4000
+    );
+    if (r.ok) {
+      const j = await r.json();
+      const raw = j?.results?.[0]?.artworkUrl100 || '';
+      const hiRes = raw ? raw.replace(/100x100bb/i, '600x600bb') : '';
+      if (albumArtCache.size > 120) albumArtCache.clear();
+      albumArtCache.set(key, hiRes);
+      return hiRes;
+    }
+  } catch { /* ignore */ }
+  albumArtCache.set(key, '');
+  return '';
+}
+
+let lastMusicAssistantNowPlaying = null;
+
 async function pollNavidrome() {
   const url = OLIVER_MCP_ENDPOINTS.navidrome;
   const [st, alb] = await Promise.all([
@@ -210,16 +237,28 @@ async function pollNavidrome() {
     year: a.year || '',
     songs: a.song_count || '',
   }));
+
+  // Bridge active Music Assistant OpenSubsonic playback if Navidrome's direct now_playing is empty
+  const maBridge = !np && lastMusicAssistantNowPlaying?.isPlaying ? lastMusicAssistantNowPlaying : null;
+  const title = np?.title || np?.name || maBridge?.title || '';
+  const artist = np?.artist || maBridge?.artist || '';
+  const album = np?.album || maBridge?.album || '';
+  const isPlaying = Boolean(np || maBridge);
+  const coverUrl = isPlaying
+    ? (maBridge?.coverUrl || await lookupAlbumCover(artist, album, title))
+    : (albums[0] ? await lookupAlbumCover(albums[0].artist, albums[0].name) : '');
+
   const payload = {
     version: st?.server_version || '',
     songCount: Number(st?.scan_status?.count || 0),
     folderCount: Number(st?.scan_status?.folderCount || 0),
     scanning: Boolean(st?.scan_status?.scanning),
-    isPlaying: Boolean(np),
-    title: np?.title || np?.name || '',
-    artist: np?.artist || '',
-    album: np?.album || '',
-    player: np?.playerName || 'Navidrome',
+    isPlaying,
+    title,
+    artist,
+    album,
+    player: np?.playerName || maBridge?.activePlayer || 'Navidrome',
+    coverUrl,
     albums,
     updatedAt: new Date().toISOString(),
   };
@@ -403,23 +442,49 @@ async function pollMusicAssistant() {
   const res = await callOliverMcp(OLIVER_MCP_ENDPOINTS.music_assistant, 'get_players', {}, token);
   const list = Array.isArray(res) ? res : Array.isArray(res?.players) ? res.players : [];
   const active = list.find((p) => /playing/i.test(String(p.state || p.playback_state || '')));
-  const groups = list.slice(0, 6).map((p) => ({
-    name: String(p.display_name || p.name || p.player_id || 'Speaker'),
-    state: String(p.state || p.playback_state || 'idle'),
-    volume: p.volume_level !== undefined ? Math.round(Number(p.volume_level)) : undefined,
-    available: p.available !== false,
-  }));
-  const np = active?.current_media || active?.current_item || null;
+  const paused = !active ? list.find((p) => /paused/i.test(String(p.state || p.playback_state || '')) && (p.now_playing || p.current_media)) : null;
+  const recent = !active && !paused ? list.find((p) => p.now_playing || p.current_media) : null;
+  const chosen = active || paused || recent || null;
+
+  const groups = list.slice(0, 6).map((p) => {
+    const rawVol = p.volume !== undefined ? p.volume : p.volume_level;
+    const vol = rawVol !== undefined && rawVol !== null ? Math.round(Number(rawVol)) : undefined;
+    return {
+      name: String(p.display_name || p.name || p.player_id || 'Speaker'),
+      state: String(p.state || p.playback_state || 'idle'),
+      volume: vol,
+      available: p.available !== false,
+    };
+  });
+
+  const np = chosen?.now_playing || chosen?.current_media || chosen?.current_item || null;
+  const title = String(np?.title || np?.name || '').trim();
+  const artist = Array.isArray(np?.artists)
+    ? np.artists.filter(Boolean).join(', ')
+    : String(np?.artist || '').trim();
+  const album = String(np?.album || '').trim();
+  const durationSec = Number(np?.duration || 0) || 0;
+  const coverUrl = title ? await lookupAlbumCover(artist, album, title) : '';
+  const activePlayer = chosen ? String(chosen.display_name || chosen.name || '') : '';
+  const activeVol = chosen && (chosen.volume !== undefined || chosen.volume_level !== undefined)
+    ? Math.round(Number(chosen.volume ?? chosen.volume_level))
+    : undefined;
+
   const payload = {
     isPlaying: Boolean(active),
+    playbackState: active ? 'playing' : paused ? 'paused' : 'idle',
     playerCount: list.length,
-    activePlayer: active ? String(active.display_name || active.name || '') : '',
-    title: np?.title || np?.name || '',
-    artist: np?.artist || '',
-    album: np?.album || '',
+    activePlayer,
+    activeVolume: activeVol,
+    title,
+    artist,
+    album,
+    durationSec,
+    coverUrl,
     groups,
     updatedAt: new Date().toISOString(),
   };
+  lastMusicAssistantNowPlaying = payload;
   return { mcp_music_assistant: payload, speakers: { groups } };
 }
 

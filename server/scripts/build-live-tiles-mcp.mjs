@@ -6,9 +6,9 @@ export function buildOliverMcpTiles(tileArtifact) {
   return [
     tileArtifact({
       slug: 'mcp-qbittorrent-live',
-      name: 'qBittorrent Live MCP Monitor',
-      description: 'Real-time qBittorrent MCP Live Tile! Automatically polls Oliver qBittorrent MCP (:8113/mcp) every 15s for live download speed, active torrents, free RAID space, and DHT status. Zero arguments needed!',
-      tags: ['mcp-live', 'qbittorrent', 'torrents', 'downloads', 'oliver'],
+      name: 'qBittorrent Downloads Live MCP Monitor',
+      description: 'Live qBittorrent torrent downloads & transfer speeds tile! Use whenever the user asks about torrents, downloads, seeding, download speeds, or free storage space.',
+      tags: ['mcp-live', 'qbittorrent', 'torrents', 'downloads', 'seeding', 'transfers'],
       dataKeys: ['mcp_qbittorrent', 'downloads'],
       defaultData: {},
       bgDark: 'linear-gradient(135deg, #0f766e, #064e3b)',
@@ -56,9 +56,9 @@ setInterval(() => { if (hasList) document.getElementById('flip').classList.toggl
     }),
     tileArtifact({
       slug: 'mcp-jellyfin-live',
-      name: 'Jellyfin Live MCP Monitor',
-      description: 'Real-time Jellyfin MCP Live Tile! Automatically polls Oliver Jellyfin MCP (:8097/mcp) every 15s to show what is currently playing across TVs/clients, active sessions, and recently added media on flip.',
-      tags: ['mcp-live', 'jellyfin', 'movies', 'tv', 'oliver'],
+      name: 'Jellyfin Now Playing Movies & TV Live Tile',
+      description: 'NOW PLAYING Jellyfin home media server (local movies & TV shows) tile! Use whenever the user plays, watches, or searches their local Jellyfin movie/TV library, active streams, or recently added shows.',
+      tags: ['mcp-live', 'jellyfin', 'now-playing', 'movies', 'tv', 'watch', 'media-server'],
       dataKeys: ['mcp_jellyfin'],
       defaultData: {},
       bgDark: 'linear-gradient(135deg, #4338ca, #1e1b4b)',
@@ -111,9 +111,9 @@ setInterval(() => { if (hasBack) document.getElementById('flip').classList.toggl
     }),
     tileArtifact({
       slug: 'mcp-audiobookshelf-live',
-      name: 'Audiobookshelf Live MCP Monitor',
-      description: 'Real-time Audiobookshelf MCP Live Tile! Automatically polls Oliver Audiobookshelf MCP (:13379/mcp) every 30s for your current audiobook progress, total listening hours, and in-progress shelf on flip.',
-      tags: ['mcp-live', 'audiobookshelf', 'books', 'oliver'],
+      name: 'Audiobookshelf Now Playing Audiobook Live Tile',
+      description: 'NOW PLAYING Audiobookshelf audiobook & podcast player tile! Use whenever the user asks about audiobooks, resumes listening, searches authors/narrators/series, or checks audiobook listening progress.',
+      tags: ['mcp-live', 'audiobookshelf', 'audiobooks', 'now-playing', 'podcasts', 'listening', 'books'],
       dataKeys: ['mcp_audiobookshelf', 'audiobook'],
       defaultData: {},
       bgDark: 'linear-gradient(135deg, #9a3412, #431407)',
@@ -165,24 +165,29 @@ setInterval(() => { if (hasBooks) document.getElementById('flip').classList.togg
     }),
     tileArtifact({
       slug: 'mcp-navidrome-live',
-      name: 'Navidrome Live MCP Monitor',
-      description: 'Real-time Navidrome MCP Live Tile! Automatically polls Oliver Navidrome MCP (:4535/mcp) every 15s for active music playback, song library count, and newest albums on flip.',
-      tags: ['mcp-live', 'navidrome', 'music', 'oliver'],
+      name: 'Navidrome Now Playing Music Live Tile',
+      description: 'NOW PLAYING Navidrome personal music library & album player tile! Shows live playing song, artist, album cover art, track count, and newest albums on flip — use for music playback, song/artist/album searches, or listening sessions.',
+      tags: ['mcp-live', 'navidrome', 'music', 'now-playing', 'song', 'album', 'artist', 'playback'],
       dataKeys: ['mcp_navidrome'],
       defaultData: {},
-      bgDark: 'linear-gradient(135deg, #b4009e, #6b005e)',
+      bgDark: 'linear-gradient(135deg, #b4009e, #4a044e)',
       bgLight: 'linear-gradient(135deg, #db2777, #9d174d)',
+      extraCss: `.eq{display:inline-flex;align-items:flex-end;gap:2px;height:12px;margin-right:6px}.eq i{display:block;width:3px;background:#f9a8d4;animation:eqb .8s ease-in-out infinite alternate}.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}@keyframes eqb{from{height:3px}to{height:12px}}`,
       html: `<div class="tile"><div class="flip" id="flip">
-        <div class="face">
-          <div class="top"><span class="eyebrow">NAVIDROME</span><span class="eyebrow" id="cnt"></span></div>
-          <div class="mid" style="justify-content:center">
-            <div class="big" id="title">Connecting…</div>
-            <div class="sub" id="sub"></div>
+        <div class="face" style="padding:0">
+          <img class="photo-bg" id="art" alt="" style="display:none;filter:brightness(.55) saturate(1.15)"/>
+          <div class="photo-scrim" id="scrim" style="display:none"></div>
+          <div class="photo-fg">
+            <div class="top"><span class="eyebrow" id="hdr">NAVIDROME</span><span class="eyebrow" id="cnt"></span></div>
+            <div class="mid" style="justify-content:flex-end">
+              <div class="big" id="title">Connecting…</div>
+              <div class="sub" id="sub"></div>
+            </div>
+            <div class="foot"><span id="pl"></span><span id="upd"></span></div>
           </div>
-          <div class="foot"><span id="ver"></span><span id="upd"></span></div>
         </div>
         <div class="face back">
-          <div class="top"><span class="eyebrow">NEWEST ALBUMS</span></div>
+          <div class="top"><span class="eyebrow">NEWEST ALBUMS</span><span class="eyebrow" id="ver"></span></div>
           <div class="mid"><div class="rows" id="rows"></div></div>
         </div>
       </div></div>`,
@@ -192,16 +197,25 @@ function render(raw) {
   applyTheme(raw);
   const d = (raw && raw.mcp_navidrome) || {};
   if (!d.updatedAt) return;
-  setText('cnt', d.songCount ? d.songCount.toLocaleString() + ' tracks' : '');
+  setText('cnt', d.songCount ? d.songCount.toLocaleString() + ' TRACKS' : '');
+  const hdr = document.getElementById('hdr');
   if (d.isPlaying && d.title) {
+    hdr.innerHTML = '<span class="eq"><i></i><i></i><i></i></span>NOW PLAYING';
     setText('title', d.title);
     setText('sub', [d.artist, d.album].filter(Boolean).join(' · '));
+    setText('pl', d.player || 'Navidrome');
   } else {
+    hdr.textContent = 'NAVIDROME';
     setText('title', 'Music Library Ready');
     setText('sub', d.albums && d.albums[0] ? 'Latest: ' + d.albums[0].name + ' — ' + d.albums[0].artist : 'Idle');
+    setText('pl', d.version ? 'v' + d.version.split(' ')[0] : 'Navidrome');
   }
   setText('ver', d.version ? 'v' + d.version.split(' ')[0] : '');
   setText('upd', new Date(d.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+  const art = document.getElementById('art'), scrim = document.getElementById('scrim');
+  const cu = safeUrl(d.coverUrl || '');
+  if (cu) { art.src = cu; art.style.display = 'block'; scrim.style.display = 'block'; }
+  else { art.style.display = 'none'; scrim.style.display = 'none'; }
   const albs = Array.isArray(d.albums) ? d.albums : [];
   hasAlb = albs.length > 0;
   const rows = document.getElementById('rows'); rows.innerHTML = '';
@@ -214,7 +228,7 @@ function render(raw) {
 }
 render(window.HERMES_DATA || {});
 window.addEventListener('hermes:data', e => render(e.detail || {}));
-setInterval(() => { if (hasAlb) document.getElementById('flip').classList.toggle('flipped'); }, 7500);
+setInterval(() => { if (hasAlb) document.getElementById('flip').classList.toggle('flipped'); }, 9000);
 `,
     }),
     tileArtifact({
@@ -451,21 +465,26 @@ setInterval(() => { if (hasLights) document.getElementById('flip').classList.tog
     }),
     tileArtifact({
       slug: 'mcp-music-assistant-live',
-      name: 'Music Assistant Live MCP Monitor',
-      description: 'Real-time Music Assistant MCP Live Tile! Automatically polls Music Assistant MCP (:8095/mcp) every 15s for active music playback and speaker volumes.',
-      tags: ['mcp-live', 'music-assistant', 'speakers', 'music'],
+      name: 'Music Assistant Now Playing & Speakers Live Tile',
+      description: 'NOW PLAYING music player & smart speakers Live Tile! Shows the live song, artist, album cover art, active Echo/speaker name & volume via Music Assistant — use whenever the user plays music, pauses/skips tracks, asks what is playing, or adjusts speaker volume.',
+      tags: ['mcp-live', 'music-assistant', 'now-playing', 'music', 'playback', 'song', 'speakers', 'echo'],
       dataKeys: ['mcp_music_assistant'],
       defaultData: {},
-      bgDark: 'linear-gradient(135deg, #7c3aed, #3b0764)',
+      bgDark: 'linear-gradient(135deg, #7c3aed, #2e1065)',
       bgLight: 'linear-gradient(135deg, #8b5cf6, #6d28d9)',
+      extraCss: `.eq{display:inline-flex;align-items:flex-end;gap:2px;height:12px;margin-right:6px}.eq i{display:block;width:3px;background:#c4b5fd;animation:eqb .8s ease-in-out infinite alternate}.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}@keyframes eqb{from{height:3px}to{height:12px}}`,
       html: `<div class="tile"><div class="flip" id="flip">
-        <div class="face">
-          <div class="top"><span class="eyebrow">MUSIC ASSISTANT</span><span class="eyebrow" id="cnt"></span></div>
-          <div class="mid" style="justify-content:center"><div class="big" id="title">Connecting…</div><div class="sub" id="sub"></div></div>
-          <div class="foot"><span id="pl"></span><span id="upd"></span></div>
+        <div class="face" style="padding:0">
+          <img class="photo-bg" id="art" alt="" style="display:none;filter:brightness(.55) saturate(1.15)"/>
+          <div class="photo-scrim" id="scrim" style="display:none"></div>
+          <div class="photo-fg">
+            <div class="top"><span class="eyebrow" id="hdr">MUSIC ASSISTANT</span><span class="eyebrow" id="cnt"></span></div>
+            <div class="mid" style="justify-content:flex-end"><div class="big" id="title">Connecting…</div><div class="sub" id="sub"></div></div>
+            <div class="foot"><span id="pl"></span><span id="upd"></span></div>
+          </div>
         </div>
         <div class="face back">
-          <div class="top"><span class="eyebrow">SPEAKERS</span></div>
+          <div class="top"><span class="eyebrow">SPEAKERS &amp; VOLUME</span></div>
           <div class="mid"><div class="rows" id="rows"></div></div>
         </div>
       </div></div>`,
@@ -475,16 +494,24 @@ function render(raw) {
   applyTheme(raw);
   const d = (raw && raw.mcp_music_assistant) || {};
   if (!d.updatedAt) return;
-  setText('cnt', (d.playerCount || 0) + ' PLAYERS');
-  if (d.isPlaying && d.title) {
+  const hdr = document.getElementById('hdr');
+  const volTag = d.activeVolume !== undefined ? ' · ' + d.activeVolume + '%' : '';
+  setText('cnt', d.isPlaying ? 'LIVE' + volTag : (d.playerCount || 0) + ' SPEAKERS');
+  if (d.title) {
+    hdr.innerHTML = d.isPlaying ? '<span class="eq"><i></i><i></i><i></i></span>NOW PLAYING' : 'LAST PLAYED';
     setText('title', d.title);
     setText('sub', [d.artist, d.album].filter(Boolean).join(' · '));
-    setText('pl', d.activePlayer || '');
+    setText('pl', d.activePlayer || 'Music Assistant');
   } else {
+    hdr.textContent = 'MUSIC ASSISTANT';
     setText('title', 'Speakers Idle');
-    setText('sub', (d.playerCount || 0) + ' players connected');
+    setText('sub', (d.playerCount || 0) + ' players ready');
     setText('pl', 'Music Assistant');
   }
+  const art = document.getElementById('art'), scrim = document.getElementById('scrim');
+  const cu = safeUrl(d.coverUrl || '');
+  if (cu) { art.src = cu; art.style.display = 'block'; scrim.style.display = 'block'; }
+  else { art.style.display = 'none'; scrim.style.display = 'none'; }
   setText('upd', new Date(d.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
   const groups = Array.isArray(d.groups) ? d.groups : [];
   hasSpk = groups.length > 0;
@@ -492,13 +519,13 @@ function render(raw) {
   groups.slice(0, 5).forEach(g => {
     const r = document.createElement('div'); r.className = 'row';
     const a = document.createElement('span'); a.textContent = String(g.name || '');
-    const b = document.createElement('span'); b.textContent = g.volume !== undefined ? g.volume + '%' : String(g.state || 'idle');
+    const b = document.createElement('span'); b.textContent = (g.state === 'playing' ? '▶ ' : '') + (g.volume !== undefined ? g.volume + '%' : String(g.state || 'idle'));
     r.append(a, b); rows.appendChild(r);
   });
 }
 render(window.HERMES_DATA || {});
 window.addEventListener('hermes:data', e => render(e.detail || {}));
-setInterval(() => { if (hasSpk) document.getElementById('flip').classList.toggle('flipped'); }, 8000);
+setInterval(() => { if (hasSpk) document.getElementById('flip').classList.toggle('flipped'); }, 9000);
 `,
     }),
     tileArtifact({

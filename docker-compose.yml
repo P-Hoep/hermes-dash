@@ -15,6 +15,7 @@ services:
       DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE:-America/Chicago}
       CHROMIUM_PATH: /usr/bin/chromium
       SEARXNG_URL: ${SEARXNG_URL:-http://host.docker.internal:8080}
+      OLIVER_MCP_HOST: ${OLIVER_MCP_HOST:-host.docker.internal}
     env_file:
       - path: ./private/media-apis.env
         required: false

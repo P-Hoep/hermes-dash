@@ -536,7 +536,7 @@ export class DisplayStore extends EventEmitter {
         autoServerPolled: a.slug.startsWith('mcp-'),
         keywords: (a.tags || []).slice(0, 8),
         dataKeys: a.dataKeys,
-        summary: (a.description || '').slice(0, 200),
+        summary: (a.description || '').slice(0, 240),
       };
       categories[cat].tiles.push(a.slug);
       return entry;

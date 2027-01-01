@@ -443,14 +443,14 @@ def route_tiles(
     s1_questions: dict[str, Any] = {}
     for t in enabled_tiles:
         slug = t["slug"]
-        summary = (t.get("summary") or t.get("name") or slug)[:140]
-        kws = ", ".join((t.get("keywords") or [])[:6])
+        summary = (t.get("summary") or t.get("name") or slug)[:210]
+        kws = ", ".join((t.get("keywords") or [])[:8])
         s1_questions[f"tile:{slug}"] = {
             "type": "noul",
             "instructions": (
                 f'Should the TV Live Tiles dashboard include "{slug}" '
                 f'({t.get("name")}: {summary}; tags: {kws}) for this conversation? '
-                f"Answer yes only if directly relevant or genuinely enriching."
+                f"Answer yes if directly relevant, matches an active media/playback/homelab/search action, or genuinely enriches the wall."
             ),
         }
 
