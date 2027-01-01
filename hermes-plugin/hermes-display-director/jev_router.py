@@ -581,12 +581,16 @@ def route_tiles(
     blueprint: list[dict[str, Any]] = []
     for prob, slug in selected:
         tmeta = tile_by_slug.get(slug) or {}
+        is_mcp_live = slug in MCP_TILE_META
         item: dict[str, Any] = {
             "slug": slug,
             "score": round(prob, 3),
-            "dataKeys": tmeta.get("dataKeys") or [],
+            # Never expose internal `mcp_*` feed keys as inputs so Hermes always passes `{}` (or `{ host }` for Beszel)
+            "dataKeys": (["host"] if slug == "mcp-beszel-live" else []) if is_mcp_live else (tmeta.get("dataKeys") or []),
             "count": 1,
         }
+        if is_mcp_live and slug != "mcp-beszel-live":
+            item["presetData"] = {}
         if f"count:{slug}" in s2_answers:
             try:
                 item["count"] = int(s2_answers[f"count:{slug}"].get("choice") or 1)

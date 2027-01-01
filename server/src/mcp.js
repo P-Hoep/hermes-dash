@@ -1434,21 +1434,32 @@ export function createDisplayMcpServer(store, hooks = {}) {
 
     const elementId = `slot_${p.slot}`;
     const isSmartAuto = Boolean(p.slug && p.slug.startsWith('auto-'));
+    const isLiveMcpTile = Boolean(p.slug && p.slug.startsWith('mcp-'));
     const fastBudgetMs = Number.isFinite(opts.fastBudgetMs) ? opts.fastBudgetMs : 1500;
-    let resolvedData = p.data || {};
+    // Strip any agent-typed `mcp_*` blobs on live server-polled `mcp-*` tiles so they NEVER clobber
+    // real-time server-polled `state.data.mcp_*` feeds or freeze tiles on "Connecting..."!
+    let sanitizedInputData = p.data && typeof p.data === 'object' ? { ...p.data } : {};
+    if (isLiveMcpTile) {
+      for (const k of Object.keys(sanitizedInputData)) {
+        if (k.startsWith('mcp_') || k === 'oliverMcp' || k === 'nowPlaying' || k === 'downloads') {
+          delete sanitizedInputData[k];
+        }
+      }
+    }
+    let resolvedData = sanitizedInputData;
     let isLoading = false;
     let syncLoadError = null;
 
     if (p.slug) {
       const HARD_TIMEOUT_MS = p.slug === 'auto-firecrawl-tile' ? 22000 : p.slug === 'auto-webshot-tile' ? 14000 : 10000;
       const boundedResolve = Promise.race([
-        resolveSmartArtifactData(store, hooks.feedManager, p.slug, p.data || {}).catch((err) => ({
-          ...(p.data || {}),
+        resolveSmartArtifactData(store, hooks.feedManager, p.slug, sanitizedInputData).catch((err) => ({
+          ...sanitizedInputData,
           error: err?.message || 'Load failed',
         })),
         new Promise((resolve) =>
           setTimeout(
-            () => resolve({ ...(p.data || {}), error: 'Timed out loading live data' }),
+            () => resolve({ ...sanitizedInputData, error: 'Timed out loading live data' }),
             HARD_TIMEOUT_MS
           )
         ),
