@@ -11,6 +11,7 @@ A self-hosted, real-time **Windows Live Tiles** visual wall for TVs (Google TV, 
 - **Tile Gallery & Screenshots**: **https://hermes-dash-demo.pages.dev/gallery.html**
 - **Automated Bot Install Spec**: [`BOT_INSTALL_GUIDE.md`](BOT_INSTALL_GUIDE.md) or **https://hermes-dash-demo.pages.dev/llms.txt**
 - **Prebuilt Android TV / Fire TV App**: [`android/dist/hermes-display.apk`](android/dist/hermes-display.apk)
+- **Chrome Extension (Quick Ask)**: [`chrome-extension/`](chrome-extension/) — load unpacked in `chrome://extensions`, configure your server URL + viewer username/password or MCP token, then send silent queries from the toolbar popup.
 
 ---
 

@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Hermes Display Quick Ask",
+  "version": "1.0.0",
+  "description": "Send silent questions to a Hermes Display dashboard through its chat endpoint, without speaking on Echo devices.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Ask Hermes Display",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

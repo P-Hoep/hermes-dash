@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask Hermes Display</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon32.png" alt="" width="24" height="24">
+        <div>
+          <div class="title">Hermes Display</div>
+          <div class="subtitle" id="server-label">Not configured</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="open-dashboard" class="icon-btn hidden" title="Open dashboard">↗</button>
+        <button id="open-settings" class="icon-btn" title="Settings">⚙</button>
+      </div>
+    </header>
+
+    <section id="setup-view" class="view hidden">
+      <div class="view-heading">Connect to Hermes Display</div>
+      <p class="hint">Use your Hermes Display server URL and viewer username/password, or paste the MCP bearer token from <code>private/auth_token</code> (or a session token).</p>
+      <label>Server URL
+        <input id="cfg-url" type="url" placeholder="https://dash.furr.ai or http://localhost:8460" spellcheck="false" autocomplete="off">
+      </label>
+      <div class="two-col">
+        <label>Username
+          <input id="cfg-username" type="text" placeholder="admin" spellcheck="false" autocomplete="username">
+        </label>
+        <label>Password
+          <input id="cfg-password" type="password" placeholder="viewer password" autocomplete="current-password">
+        </label>
+      </div>
+      <label>Token (optional — overrides password)
+        <input id="cfg-token" type="password" placeholder="MCP bearer or session token" spellcheck="false" autocomplete="off">
+      </label>
+      <div class="setup-actions">
+        <button id="save-settings" class="primary">Save</button>
+        <button id="test-connection">Test connection</button>
+        <button id="back-to-chat" class="ghost hidden">Back</button>
+      </div>
+      <div id="setup-status" class="status"></div>
+    </section>
+
+    <section id="chat-view" class="view hidden">
+      <div class="ask-row">
+        <textarea id="ask-input" rows="2" placeholder="Ask Hermes Display…" autofocus></textarea>
+        <button id="send-btn" class="send-btn" title="Send (Enter)">Send</button>
+      </div>
+      <div class="hint small">Sends through <code>/api/ask-hermes</code> — same path as the website Ask button, silent on Echo.</div>
+      <div id="chat-status" class="status"></div>
+      <div id="answer-wrap" class="answer-wrap hidden">
+        <div class="answer-meta" id="answer-meta"></div>
+        <div id="answer-text" class="answer-text"></div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Silent query endpoint · <span id="footer-endpoint">/api/ask-hermes</span></span>
+      <button id="open-dashboard-footer" class="link-btn hidden" type="button">Open dashboard →</button>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
