@@ -288,6 +288,20 @@ describe('15 Extended Library Live Tiles', () => {
       assert.equal(gridCheck.cells, 3);
       assert.equal(gridCheck.imgs, 3);
       assert.ok(gridCheck.txt.includes('Stone Arch Bridge') && gridCheck.txt.includes('Minnehaha Falls'));
+      for (const [width, height, selector] of [
+        [150, 260, '.mp-cell'], [310, 126, '.mp-cell'], [150, 126, '.mp-slide'],
+        [630, 350, '.mp-cell'], [960, 540, '.mp-cell'], [1280, 720, '.mp-cell'],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate((data) => window.dispatchEvent(new CustomEvent('hermes:data', {
+          detail: { ...data, items: [...data.items, ...data.items] },
+        })), payload);
+        await page.waitForFunction((sel) => document.querySelectorAll(sel).length === 6, selector, { timeout: 2000 });
+        assert.ok(await page.locator(selector).evaluateAll((nodes) => nodes.every((node) => {
+          const rect = node.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1;
+        })), 'All six photos fit at ' + width + 'x' + height);
+      }
     } finally {
       await browser.close();
     }

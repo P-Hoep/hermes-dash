@@ -32,8 +32,7 @@ Uses OpenCode Go's JEV decision model (`jev-1.16` by default via
       most relevant (`t1`) to least relevant (`tN`), with the largest mosaic
       spans assigned to the highest-ranked tiles. Uncovered required categories
       are reported in `uncoveredCoverage`.
-    - Pack the selected N tiles into an exact hole-free 6x4 mosaic (using the
-      template for N tiles).
+    - Pack the selected N tiles into an exact hole-free 6x4 mosaic using final score weights.
 
 Zero third-party Python dependencies (pure stdlib).
 """
@@ -105,6 +104,7 @@ def _plan_cache_key(
     norm_tools = re.sub(r"\s+", " ", (tool_notes or "").strip().lower())[:300]
     payload = json.dumps(
         {
+            "v": 2,
             "u": norm_user,
             "r": hashlib.sha256(norm_reply.encode("utf-8")).hexdigest()[:16] if norm_reply else "",
             "t": hashlib.sha256(norm_tools.encode("utf-8")).hexdigest()[:12] if norm_tools else "",
@@ -595,12 +595,289 @@ MOSAIC_6X4_TEMPLATES: dict[int, list[tuple[int, int]]] = {
     12: [(3, 2), (2, 1), (1, 1), (2, 1), (1, 1), (2, 2), (2, 1), (2, 1), (1, 1), (1, 1), (1, 1), (1, 1)],
 }
 
-# Counts 13..24 are built from k = 24 - count horizontal 2x1 dominoes placed row-major
-# (3 per row) plus 1x1 singles for the remaining cells. Every count tiles all 24 cells
-# hole-free and preserves row-major CSS grid auto-placement order.
+# Counts 13..24 fallback templates (used only if the importance solver ever exhausts its node budget)
 for _tile_count in range(13, 25):
     _dominoes = 24 - _tile_count
     MOSAIC_6X4_TEMPLATES[_tile_count] = [(2, 1)] * _dominoes + [(1, 1)] * (24 - 2 * _dominoes)
+
+
+# =============================================================================
+# Importance-weighted hole-free 6x4 (24-cell) mosaic packer
+# =============================================================================
+_GRID_COLS = 6
+_GRID_ROWS = 4
+_GRID_CELLS = _GRID_COLS * _GRID_ROWS
+_FULL_MASK_6X4 = (1 << _GRID_CELLS) - 1
+
+# Visually balanced TV Live Tile spans: (colSpan, rowSpan, shapePenalty, maxNAllowed)
+_IMPORTANCE_SPANS_6X4: list[tuple[int, int, float, int]] = [
+    (6, 4, 0.00, 1),   # 24 cells (full screen)
+    (4, 4, 0.04, 3),   # 16 cells (dominant hero on 2-3 tile boards)
+    (4, 3, 0.00, 12),  # 12 cells (half-screen super-hero)
+    (3, 4, 0.16, 12),  # 12 cells (tall super-hero)
+    (6, 2, 0.55, 4),   # 12 cells (wide banner on small boards)
+    (3, 3, 0.00, 16),  # 9 cells  (hero tile, works even up to 16 tiles!)
+    (4, 2, 0.10, 17),  # 8 cells  (wide hero tile)
+    (2, 4, 0.45, 4),   # 8 cells  (tall column on small boards)
+    (3, 2, 0.00, 19),  # 6 cells  (classic 16:9 large Live Tile)
+    (2, 3, 0.18, 19),  # 6 cells  (tall large Live Tile)
+    (2, 2, 0.00, 21),  # 4 cells  (classic square medium Live Tile)
+    (3, 1, 0.50, 22),  # 3 cells  (wide strip when packing calls for it)
+    (2, 1, 0.03, 23),  # 2 cells  (classic wide Live Tile)
+    (1, 2, 0.28, 23),  # 2 cells  (vertical domino when packing calls for it)
+    (1, 1, 0.00, 24),  # 1 cell   (compact Live Tile)
+]
+
+# Precompute row-major placement bitmasks for each span matching CSS grid-auto-flow: dense
+# and server/src/mcp.js's simulateDense(list, 6).
+_SPAN_PLACEMENTS_6X4: dict[tuple[int, int], list[int]] = {}
+for _cs, _rs, _pen, _max_n in _IMPORTANCE_SPANS_6X4:
+    _masks: list[int] = []
+    for _r in range(_GRID_ROWS - _rs + 1):
+        for _c in range(_GRID_COLS - _cs + 1):
+            _m = 0
+            for _rr in range(_r, _r + _rs):
+                for _cc in range(_c, _c + _cs):
+                    _m |= 1 << (_rr * _GRID_COLS + _cc)
+            _masks.append(_m)
+    _SPAN_PLACEMENTS_6X4[(_cs, _rs)] = _masks
+
+
+def _dense_place_6x4(mask: int, cs: int, rs: int) -> int | None:
+    """Place one (cs, rs) span at the first row-major opening in 6x4; return new mask or None."""
+    for pm in _SPAN_PLACEMENTS_6X4.get((cs, rs), ()):
+        if (mask & pm) == 0:
+            return mask | pm
+    return None
+
+
+def _fits_dense_6x4(spans: list[tuple[int, int]]) -> bool:
+    """Verify a span list packs 100% hole-free into 6x4 under CSS grid-auto-flow: dense."""
+    if not spans:
+        return False
+    if sum(cs * rs for cs, rs in spans) != _GRID_CELLS:
+        return False
+    mask = 0
+    for cs, rs in spans:
+        nxt = _dense_place_6x4(mask, cs, rs)
+        if nxt is None:
+            return False
+        mask = nxt
+    return mask == _FULL_MASK_6X4
+
+
+def _standout_count(slots: list[dict[str, Any]]) -> int:
+    """Find a leading group of up to three clearly separated high scores."""
+    scores = [float(s.get("_rankScore", s.get("scoreRaw", 0))) for s in slots[:4]]
+    for k in range(1, len(scores)):
+        if scores[k - 1] >= 3.25 and scores[k - 1] - scores[k] >= 0.5:
+            return k
+    return 0
+
+
+def _layout_count_limit(slots: list[dict[str, Any]], minimum: int) -> int:
+    # Reserve a 2x2 footprint per standout before drawing the random tile count.
+    return max(minimum, min(len(slots), _GRID_CELLS - 3 * _standout_count(slots)))
+
+
+def _compute_importance_targets(expanded_slots: list[dict[str, Any]]) -> tuple[list[float], list[float]]:
+    """Convert JEV final ranking scores into normalized weights and 24-cell target areas.
+
+    Super-important top tiles (high Stage 3 score and/or clear lead over lower tiles)
+    receive aggressively larger cell budgets while lower-ranked and fill tiles compress
+    cleanly around them.
+    """
+    n = len(expanded_slots)
+    if n <= 0:
+        return [], []
+    if n == 1:
+        return [1.0], [float(_GRID_CELLS)]
+    if n >= _GRID_CELLS:
+        w = [1.0 / n] * n
+        return w, [1.0] * n
+
+    raws = [max(0.0, float(s.get("_rankScore", s.get("scoreRaw", 0.0)))) for s in expanded_slots]
+    s_max = max(raws) if raws else 0.0
+
+    weights: list[float] = []
+    if s_max <= 0.05:
+        for i in range(n):
+            weights.append(1.0 / (1.0 + 0.55 * i))
+    else:
+        gap0 = (raws[0] - raws[1]) if n >= 2 else 0.0
+        hero_cluster_k = _standout_count(expanded_slots)
+        for i, raw in enumerate(raws):
+            abs_norm = min(1.0, raw / 4.0)
+            rel_norm = raw / s_max
+            role = str(expanded_slots[i].get("role") or "topic")
+            fill_mult = 0.60 if (role == "fill" and raw < 2.5) else 1.0
+            if raw >= 3.60:
+                conv_mult = 1.85
+            elif raw >= 3.20:
+                conv_mult = 1.42
+            elif raw >= 2.60:
+                conv_mult = 1.12
+            else:
+                conv_mult = 1.0
+            lead_mult = 1.0
+            if i == 0 and raw >= 3.0 and gap0 >= 0.45:
+                lead_mult = 1.0 + min(1.35, (gap0 - 0.30) * 1.05)
+            cluster_mult = 1.35 if (hero_cluster_k > 0 and i < hero_cluster_k) else 1.0
+            base = (0.55 * abs_norm + 0.45 * rel_norm) ** 3.4
+            w_i = max(1e-4, fill_mult * conv_mult * lead_mult * cluster_mult * base)
+            if i > 0:
+                w_i = min(w_i, weights[-1])
+            weights.append(w_i)
+
+    w_sum = sum(weights) or 1.0
+    norm_w = [w / w_sum for w in weights]
+
+    # Maximum area a single tile can take while still leaving room for remaining tiles
+    if n <= 3:
+        max_single = 16.0
+    elif n <= 12:
+        max_single = 12.0
+    else:
+        max_single = float(min(9, _GRID_CELLS - (n - 1)))
+
+    # Water-filling allocation of extra_budget = 24 - n cells so sum(targets) == 24.0
+    extra_budget = float(_GRID_CELLS - n)
+    targets = [1.0] * n
+    unclamped = list(range(n))
+    remaining_extra = extra_budget
+    for _ in range(n):
+        if not unclamped or remaining_extra <= 1e-6:
+            break
+        u_wsum = sum(weights[i] for i in unclamped) or float(len(unclamped))
+        any_clamped = False
+        next_unclamped: list[int] = []
+        used_extra = 0.0
+        for i in unclamped:
+            share = remaining_extra * (weights[i] / u_wsum)
+            proposed = targets[i] + share
+            if proposed > max_single + 1e-6:
+                used_extra += max_single - targets[i]
+                targets[i] = max_single
+                any_clamped = True
+            else:
+                next_unclamped.append(i)
+        if not any_clamped:
+            for i in unclamped:
+                targets[i] += remaining_extra * (weights[i] / u_wsum)
+            remaining_extra = 0.0
+            break
+        remaining_extra = max(0.0, remaining_extra - used_extra)
+        unclamped = next_unclamped
+
+    return norm_w, targets
+
+
+def _solve_importance_mosaic_6x4(
+    expanded_slots: list[dict[str, Any]],
+    *,
+    node_limit: int = 8000,
+) -> tuple[list[tuple[int, int]], list[float], list[float]]:
+    """Find the optimal hole-free 6x4 span sequence matching JEV's importance targets.
+
+    Guarantees:
+      1. Exact 24/24 cell coverage with zero holes under CSS grid-auto-flow: dense
+      2. Monotonically non-increasing tile areas from rank #1 to #N
+      3. High-importance hero tile(s) receive dramatically larger spans while lower
+         tiles pack neatly around them
+    """
+    n = len(expanded_slots)
+    norm_w, targets = _compute_importance_targets(expanded_slots)
+    if n <= 0:
+        return [], [], []
+    if n == 1:
+        return [(6, 4)], norm_w, targets
+    if n >= _GRID_CELLS:
+        return [(1, 1)] * n, norm_w, targets
+
+    leaders = _standout_count(expanded_slots)
+    spare = _GRID_CELLS - n
+    min_leader_area = 4 if spare >= 3 * leaders else 2
+    leaders = min(leaders, spare)
+    max_target = max(targets) or 1.0
+    prio = [1.0 + 1.25 * (t / max_target) for t in targets]
+    unit_suffix_loss = [0.0] * (n + 1)
+    for i in range(n - 1, -1, -1):
+        unit_suffix_loss[i] = unit_suffix_loss[i + 1] + prio[i] * ((1.0 - targets[i]) ** 2)
+
+    allowed = [
+        (cs, rs, cs * rs, pen)
+        for cs, rs, pen, max_n in _IMPORTANCE_SPANS_6X4
+        if n <= max_n
+    ]
+
+    best_loss = float("inf")
+    best_spans: list[tuple[int, int]] | None = None
+    nodes = 0
+    cur_spans: list[tuple[int, int]] = []
+
+    def dfs(idx: int, mask: int, free_cells: int, max_area: int, loss_so_far: float) -> None:
+        nonlocal best_loss, best_spans, nodes
+        if loss_so_far >= best_loss:
+            return
+        rem = n - idx
+        if rem == 0:
+            if mask == _FULL_MASK_6X4 and loss_so_far < best_loss:
+                best_loss = loss_so_far
+                best_spans = list(cur_spans)
+            return
+        # Fast-forward: if free_cells == rem, all remaining tiles MUST be 1x1,
+        # which ALWAYS fills every remaining open cell in 6x4 hole-free!
+        if free_cells == rem and idx >= leaders:
+            total_loss = loss_so_far + unit_suffix_loss[idx]
+            if total_loss < best_loss:
+                best_loss = total_loss
+                best_spans = list(cur_spans) + [(1, 1)] * rem
+            return
+
+        nodes += 1
+        if nodes > node_limit:
+            return
+
+        reserved = max(0, leaders - idx - 1) * (min_leader_area - 1)
+        hi_area = min(max_area, free_cells - (rem - 1) - reserved)
+        lo_area = (free_cells + rem - 1) // rem  # ceil(free_cells / rem)
+        if idx < leaders:
+            lo_area = max(lo_area, min_leader_area)
+        if hi_area < lo_area:
+            return
+
+        t_i = targets[idx]
+        p_i = prio[idx]
+        # Order candidate spans by immediate fit to target_area[idx] so branch-and-bound
+        # reaches near-optimal leaves immediately and prunes heavily.
+        candidates = []
+        for cs, rs, area, pen in allowed:
+            if area < lo_area or area > hi_area:
+                continue
+            step_loss = p_i * ((area - t_i) ** 2) + pen
+            if loss_so_far + step_loss >= best_loss:
+                continue
+            candidates.append((step_loss, cs, rs, area))
+        candidates.sort(key=lambda x: x[0])
+
+        for step_loss, cs, rs, area in candidates:
+            nxt_mask = _dense_place_6x4(mask, cs, rs)
+            if nxt_mask is None:
+                continue
+            cur_spans.append((cs, rs))
+            dfs(idx + 1, nxt_mask, free_cells - area, area, loss_so_far + step_loss)
+            cur_spans.pop()
+            if nodes > node_limit:
+                return
+
+    dfs(0, 0, _GRID_CELLS, _GRID_CELLS, 0.0)
+
+    if best_spans is not None and _fits_dense_6x4(best_spans):
+        return best_spans, norm_w, targets
+
+    # Safe deterministic fallback (should never be reached for 1..24)
+    fallback = MOSAIC_6X4_TEMPLATES.get(n, MOSAIC_6X4_TEMPLATES[min(24, max(1, n))])
+    return sorted(fallback, key=lambda x: -(x[0] * x[1])), norm_w, targets
 
 
 def _load_dotenv_vars(paths: list[str]) -> dict[str, str]:
@@ -1674,24 +1951,24 @@ def route_tiles(
     expanded_slots = expanded_slots[:tile_max]
     expanded_slots.sort(key=lambda s: float(s.get("_rankScore", s.get("scoreRaw", 0.0))), reverse=True)
 
-    # Pick a random target count inside the configured min..max range and force the
-    # board to the top N ranked candidates (if min == max, N is fixed to that value).
-    if tile_max <= tile_min:
-        n_slots = tile_max
-    else:
-        n_slots = random.SystemRandom().randint(tile_min, tile_max)
-    n_slots = max(1, min(tile_max, n_slots))
+    layout_max = _layout_count_limit(expanded_slots, tile_min)
+    n_slots = random.SystemRandom().randint(tile_min, layout_max)
     expanded_slots = expanded_slots[:n_slots]
 
-    # Assign the largest spans to the most relevant tiles and return the slots
-    # in strict relevance order (t1 = most relevant ... tN = least relevant).
-    template = MOSAIC_6X4_TEMPLATES.get(n_slots, MOSAIC_6X4_TEMPLATES[min(24, max(1, n_slots))])
-    spans_desc = sorted(template, key=lambda x: -(x[0] * x[1]))
+    # Assign importance-weighted hole-free 6x4 spans from JEV's final ranking scores:
+    # super-important top tile(s) get noticeably larger spans and the remaining tiles
+    # pack cleanly around them in strict relevance order (t1 = most relevant .. tN).
+    spans_desc, imp_weights, target_cells = _solve_importance_mosaic_6x4(expanded_slots)
     mosaic_slots: list[dict[str, Any]] = []
-    for idx, (slot_data, (cs, rs)) in enumerate(zip(expanded_slots, spans_desc), 1):
+    for idx, (slot_data, (cs, rs), imp_w, tgt_c) in enumerate(
+        zip(expanded_slots, spans_desc, imp_weights, target_cells), 1
+    ):
         slot_data.pop("_rankScore", None)
         slot_data["colSpan"] = cs
         slot_data["rowSpan"] = rs
+        slot_data["areaCells"] = cs * rs
+        slot_data["importanceWeight"] = round(imp_w, 3)
+        slot_data["targetCells"] = round(tgt_c, 2)
         slot_data["slot"] = f"t{idx}"
         slot_data["relevanceRank"] = idx
         mosaic_slots.append(slot_data)
@@ -1726,11 +2003,13 @@ def route_tiles(
         "uncoveredCoverage": uncovered_coverage,
         "coverageCounts": final_coverage_counts,
         "tileSelectionMode": "random-in-range-top-n-ranked",
+        "layoutStrategy": "importance-weighted-6x4",
         "selectedTileCount": n_slots,
         "tileCountChoice": {
             "min": tile_min,
             "max": tile_max,
             "chosen": n_slots,
+            "layoutMax": layout_max,
             "source": "random",
         },
         "voiceProfile": briefing.get("voiceProfile") or "",

@@ -59,6 +59,21 @@
     .cov-row.uncovered .bar > i { background: #fb7185; }
     .cov-num { text-align: right; font-variant-numeric: tabular-nums; color: #cbd5e1; font-size: 11.5px; }
     .tiles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+    .mosaic-map {
+      display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(4, 44px);
+      grid-auto-flow: dense; gap: 5px; margin: 10px 0 16px;
+      background: rgba(15,23,42,0.55); border: 1px solid rgba(148,163,184,0.18); padding: 8px;
+      max-width: 720px;
+    }
+    .mosaic-cell {
+      display: flex; flex-direction: column; justify-content: center; padding: 4px 7px;
+      border: 1px solid rgba(148,163,184,0.25); background: rgba(30,41,59,0.72);
+      overflow: hidden; min-width: 0; min-height: 0;
+    }
+    .mosaic-cell.hero { background: rgba(124,92,255,0.28); border-color: rgba(167,139,250,0.65); }
+    .mosaic-cell.mid { background: rgba(34,211,238,0.16); border-color: rgba(56,189,248,0.45); }
+    .mosaic-cell .mc-top { display: flex; justify-content: space-between; gap: 4px; font-size: 11px; font-weight: 800; color: #f8fafc; }
+    .mosaic-cell .mc-slug { font-size: 10px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tile-card { background: rgba(15,23,42,0.8); border: 1px solid rgba(148,163,184,0.14); padding: 12px 13px; display: flex; flex-direction: column; gap: 7px; position: relative; }
     .tile-card.top { border-color: rgba(56,189,248,0.42); box-shadow: inset 3px 0 0 #22d3ee; }
     .tile-head { display: flex; align-items: flex-start; gap: 8px; }
@@ -137,7 +152,8 @@
 
       <section class="section">
         <h2>Selected Board Tiles <span class="hint" style="font-weight:400;font-size:12px;" id="selected-sub"></span></h2>
-        <p class="hint">Returned in relevance rank order — largest slots belong to the highest-ranked tiles.</p>
+        <p class="hint">JEV gives higher-ranked tiles more space. The preview shows how the 24 cells are divided.</p>
+        <div class="mosaic-map hidden" id="mosaic-map"></div>
         <div class="tiles-grid" id="tiles-grid"></div>
       </section>
 
@@ -235,12 +251,29 @@
         </div>`;
       }).join('') : '<div class="hint">No coverage scores in payload.</div>';
 
-      $('selected-sub').textContent = `${selectedCount} tiles${range.max != null ? ` (max ${range.max})` : ''}`;
+      $('selected-sub').textContent = `${selectedCount} tiles${range.max != null ? ` (max ${range.max})` : ''}${plan.layoutStrategy ? ` · ${plan.layoutStrategy}` : ''}`;
+      if (slots.length) {
+        $('mosaic-map').classList.remove('hidden');
+        $('mosaic-map').innerHTML = slots.map((s, idx) => {
+          const cs = Math.max(1, Number(s.colSpan) || 1);
+          const rs = Math.max(1, Number(s.rowSpan) || 1);
+          const area = cs * rs;
+          const cls = area >= 6 ? 'hero' : (area >= 4 ? 'mid' : '');
+          const raw = Number(s.scoreRaw ?? 0);
+          return `<div class="mosaic-cell ${cls}" style="grid-column: span ${cs}; grid-row: span ${rs};" title="#${idx + 1} ${esc(s.slug)} · ${cs}×${rs} (${area} cells) · score ${raw.toFixed(2)}/4">
+            <div class="mc-top"><span>#${idx + 1} ${cs}×${rs}</span><span>${raw.toFixed(1)}</span></div>
+            <div class="mc-slug">${esc((s.slug || '').replace(/^(auto-|mcp-|live-)/, '').replace(/-tile$/, ''))}</div>
+          </div>`;
+        }).join('');
+      } else {
+        $('mosaic-map').classList.add('hidden');
+      }
       $('tiles-grid').innerHTML = slots.map((s, idx) => {
         const rank = s.relevanceRank ?? idx + 1;
         const raw = Number(s.scoreRaw ?? 0);
         const pcat = s.primaryCoverage || (Array.isArray(s.coverage) && s.coverage[0]) || '—';
         const span = `${s.colSpan || 1}×${s.rowSpan || 1}`;
+        const area = (s.colSpan || 1) * (s.rowSpan || 1);
         const role = s.role || 'topic';
         const cov = Array.isArray(s.coverage) ? s.coverage.join(', ') : '';
         const preset = s.presetData && typeof s.presetData === 'object' && Object.keys(s.presetData).length ? `<details><summary class="note">Preset data</summary><pre class="note" style="white-space:pre-wrap;margin:5px 0 0;">${esc(JSON.stringify(s.presetData, null, 2).slice(0, 1200))}</pre></details>` : '';
@@ -250,7 +283,8 @@
             <div>
               <div class="tile-slug">${esc(s.slug || '—')}</div>
               <div class="tile-meta">
-                <span class="chip">${esc(span)}</span>
+                <span class="chip">${esc(span)} (${area}/24)</span>
+                ${s.importanceWeight != null ? `<span class="chip">wt ${Math.round(Number(s.importanceWeight) * 100)}%</span>` : ''}
                 <span class="chip primary">${esc(pcat.replace(/_/g, ' '))}</span>
                 ${role === 'fill' ? '<span class="chip fill">fill</span>' : `<span class="chip">${esc(role)}</span>`}
                 ${s.view ? `<span class="chip">view: ${esc(s.view)}</span>` : ''}

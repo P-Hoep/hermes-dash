@@ -908,12 +908,15 @@ setInterval(tick, 1000);
 .mp-cell{position:relative;overflow:hidden;background:#0f172a;min-height:0;min-width:0}
 .mp-cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .mp-cell-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,8,18,.04) 28%,rgba(4,8,18,.88) 100%)}
-.mp-cell-cap{position:absolute;left:0;right:0;bottom:0;padding:clamp(5px,2.2vmin,10px);z-index:2;display:flex;flex-direction:column;gap:2px}
-.mp-cell-ttl{font-weight:800;font-size:clamp(10px,4.2vmin,16px);line-height:1.15;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mp-cell-txt{font-size:clamp(9px,3.2vmin,12.5px);line-height:1.22;color:rgba(241,245,249,.9);text-shadow:0 1px 4px rgba(0,0,0,.9);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}`,
+.mp-cell-cap{position:absolute;left:0;right:0;bottom:0;padding:clamp(4px,1.8vmin,10px);z-index:2;display:flex;flex-direction:column;gap:2px}
+.mp-cell-ttl{font-weight:800;font-size:clamp(10px,3.8vmin,16px);line-height:1.15;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-cell-txt{font-size:clamp(9px,2.9vmin,12.5px);line-height:1.22;color:rgba(241,245,249,.9);text-shadow:0 1px 4px rgba(0,0,0,.9);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mp-compact .mp-ctxt{-webkit-line-clamp:2}
+.mp-tight-cell .mp-cell-txt{display:none}
+.mp-tight-cell .mp-cell-ttl{font-size:clamp(9px,3.4vmin,13px)}`,
       html: `<div class="mp-root" id="root"></div>`,
       js: `
-let slides = [], pos = 0, timer = null, lastSig = '', mode = 'carousel', intervalMs = 7000, deckTitle = '';
+let slides = [], pos = 0, timer = null, lastSig = '', mode = 'carousel', intervalMs = 7000, deckTitle = '', lastSizeKey = '';
 function okUrl(u) { return typeof u === 'string' && /^(?:\\/assets\\/|https?:\\/\\/|data:image\\/|blob:)/i.test(u.trim()); }
 function normItems(d) {
   const raw = Array.isArray(d.items) ? d.items : (Array.isArray(d.slides) ? d.slides : (Array.isArray(d.photos) ? d.photos : []));
@@ -927,19 +930,36 @@ function normItems(d) {
     };
   }).filter(x => x.imageUrl || x.title || x.text);
 }
-function paintGrid(root) {
+function bestGridDims(n, w, h) {
+  if (n <= 1) return { cols: 1, rows: 1 };
+  const arBox = w / Math.max(1, h);
+  if (arBox < 0.85) return { cols: 1, rows: n };
+  if (arBox > 2.15) return { cols: n, rows: 1 };
+  let best = { cols: Math.min(n, 2), rows: Math.ceil(n / Math.min(n, 2)), err: Infinity };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const cellAr = (w / cols) / Math.max(1, h / rows);
+    const emptyPenalty = (cols * rows - n) * 0.45;
+    const err = Math.abs(Math.log(cellAr / 1.45)) + emptyPenalty;
+    if (err < best.err) best = { cols, rows, err };
+  }
+  return best;
+}
+function paintGrid(root, w, h) {
   root.innerHTML = '';
+  const showHdr = Boolean(deckTitle) && h >= 150;
   const wrap = document.createElement('div'); wrap.className = 'mp-grid-wrap';
-  if (deckTitle) {
+  if (showHdr) {
     const hdr = document.createElement('div'); hdr.className = 'mp-grid-hdr';
     const e = document.createElement('span'); e.className = 'eyebrow'; e.textContent = deckTitle;
     const p = document.createElement('span'); p.className = 'pill'; p.textContent = slides.length + ' PHOTOS';
     hdr.append(e, p); wrap.appendChild(hdr);
   }
-  const grid = document.createElement('div'); grid.className = 'mp-grid';
-  const n = slides.length;
-  const cols = n <= 1 ? 1 : (n === 2 ? 2 : (n === 3 ? 3 : (n === 4 ? 2 : 3)));
-  const rows = Math.ceil(n / cols);
+  const availH = showHdr ? Math.max(60, h - 30) : h;
+  const { cols, rows } = bestGridDims(slides.length, w, availH);
+  const cellW = w / cols, cellH = availH / rows;
+  const tightCell = cellH < 72 || cellW < 115;
+  const grid = document.createElement('div'); grid.className = 'mp-grid' + (tightCell ? ' mp-tight-cell' : '');
   grid.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
   grid.style.gridTemplateRows = 'repeat(' + rows + ', 1fr)';
   slides.forEach((s) => {
@@ -960,8 +980,9 @@ function paintGrid(root) {
   });
   wrap.appendChild(grid); root.appendChild(wrap);
 }
-function paintCarousel(root) {
+function paintCarousel(root, w, h) {
   root.innerHTML = '';
+  root.classList.toggle('mp-compact', h < 190);
   root.style.setProperty('--mp-dur', (intervalMs / 1000) + 's');
   const top = document.createElement('div'); top.className = 'mp-top';
   if (slides.length > 1) {
@@ -1005,6 +1026,28 @@ function showSlide(idx) {
   const cnt = document.getElementById('mp-cnt');
   if (cnt) cnt.textContent = (pos + 1) + ' / ' + slides.length;
 }
+function mountLayout(force) {
+  const root = document.getElementById('root');
+  if (!root || !slides.length) { if (root) root.innerHTML = ''; return; }
+  const rect = root.getBoundingClientRect();
+  const w = Math.round(rect.width || window.innerWidth || 480);
+  const h = Math.round(rect.height || window.innerHeight || 320);
+  const tooSmallForGrid = mode === 'grid' && slides.length >= 3 && w < 245 && h < 200;
+  const effectiveMode = tooSmallForGrid ? 'carousel' : mode;
+  const sizeKey = effectiveMode + ':' + w + 'x' + h;
+  if (!force && sizeKey === lastSizeKey) return;
+  lastSizeKey = sizeKey;
+  if (timer) { clearInterval(timer); timer = null; }
+  pos = 0;
+  if (effectiveMode === 'grid') {
+    paintGrid(root, w, h);
+  } else {
+    paintCarousel(root, w, h);
+    if (slides.length > 1) {
+      timer = setInterval(() => showSlide(pos + 1), intervalMs);
+    }
+  }
+}
 function render(raw) {
   applyTheme(raw);
   const d = raw || {};
@@ -1015,18 +1058,11 @@ function render(raw) {
   const sig = JSON.stringify({ next, nextMode, nextInt, nextTitle });
   if (sig === lastSig) return;
   lastSig = sig;
-  slides = next; mode = nextMode; intervalMs = nextInt; deckTitle = nextTitle; pos = 0;
-  if (timer) { clearInterval(timer); timer = null; }
-  const root = document.getElementById('root');
-  if (!slides.length) { root.innerHTML = ''; return; }
-  if (mode === 'grid') {
-    paintGrid(root);
-  } else {
-    paintCarousel(root);
-    if (slides.length > 1) {
-      timer = setInterval(() => showSlide(pos + 1), intervalMs);
-    }
-  }
+  slides = next; mode = nextMode; intervalMs = nextInt; deckTitle = nextTitle;
+  mountLayout(true);
+}
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(() => mountLayout(false)).observe(document.getElementById('root'));
 }
 render(window.HERMES_DATA || {});
 window.addEventListener('hermes:data', e => render(e.detail || {}));
