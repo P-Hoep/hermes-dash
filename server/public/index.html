@@ -291,7 +291,17 @@
         <div class="hd-form-group">
           <label for="local-shift-seconds">Automatic tile resizing</label>
           <select id="local-shift-seconds" aria-describedby="shift-hint"></select>
-          <small id="shift-hint">One tile grows while another shrinks. Choose Off to restore the original layout.</small>
+          <small id="shift-hint">Choose Off to restore the original layout.</small>
+        </div>
+
+        <div class="hd-form-group">
+          <label for="local-shift-mode">Tile movement</label>
+          <select id="local-shift-mode" aria-describedby="shift-mode-hint">
+            <option value="resize">Resize pairs</option>
+            <option value="mixed">Alternate resizing and swaps</option>
+            <option value="swap">Swap with the largest tile</option>
+          </select>
+          <small id="shift-mode-hint">A swap trades two cards’ positions and sizes. All other cards stay in place.</small>
         </div>
 
         <div class="hd-form-group">
@@ -379,6 +389,6 @@
     </div>
   </div>
 
-  <script type="module" src="/app/renderer.js?v=49"></script>
+  <script type="module" src="/app/renderer.js?v=50"></script>
 </body>
 </html>

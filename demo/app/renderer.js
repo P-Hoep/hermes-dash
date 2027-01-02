@@ -1,9 +1,9 @@
-import { createTileMotion } from './tile-motion.js';
+import { createTileMotion } from './tile-motion.js?v=2';
 import {options as thinkingOptions, switchboard} from './thinking.js?v=2';
 import life from './life.js?v=30';
 import { createNativeThinkingAnimation } from './thinking-native.js?v=1';
 // Hermes Display Web Renderer — real-time, composable, sandboxed visual surface
-import { initDisplayControls, applyLocalVisualFilters } from './controls.js?v=36';
+import { initDisplayControls, applyLocalVisualFilters } from './controls.js?v=37';
 import { buildAsciiTileOverrideCss, getAsciiPalette } from './asciifin-ui.js?v=2';
 
 const appRoot = document.getElementById('app-root');
@@ -2475,10 +2475,10 @@ if (!isCaptureMode) {
     getThemeContext,
     getState: () => state,
     onLocalPrefsChanged: prefs => {
-      tileMotion.setIntervalSeconds(prefs.shiftSeconds);
+      tileMotion.configure(prefs);
       applyTheme(state?.theme);
     },
     buildPreviewDoc: (code, data) => buildSandboxedSrcdoc(code, { ...data, __theme: getThemeContext() }),
   });
-  tileMotion.setIntervalSeconds(displayControls.getLocalPrefs().shiftSeconds);
+  tileMotion.configure(displayControls.getLocalPrefs());
 }

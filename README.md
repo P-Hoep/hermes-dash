@@ -84,6 +84,8 @@ Small previews of the transient visual effect layers Hermes can overlay on any t
 
 Under **Settings (S) → This Device → Automatic tile resizing**, choose an interval from 5 seconds to 5 minutes. Every 15 seconds by default, one tile grows and another shrinks. The surrounding tiles glide into place without reloading their contents. If no pair fits the grid, the layout stays put.
 
+**Tile movement** defaults to **Resize pairs**. Choose **Swap with the largest tile** to rotate smaller cards through the largest slot, or **Alternate resizing and swaps** for both. A swap exchanges two cards’ positions and sizes while leaving every other card in place.
+
 Resizing pauses while settings, Ask, or an expanded tile is open. Choose **Off** to restore Jev’s original layout. Each display saves its own setting.
 
 ### Theme Color Overlay Layers

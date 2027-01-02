@@ -22,6 +22,7 @@ export function pack(spans, columns, rows) {
 
 const area = ([w,h]) => w*h;
 const shapes = [[1,1],[2,1],[1,2],[3,1],[2,2],[3,2],[2,3],[4,2],[2,4],[3,3],[4,3],[3,4],[6,2],[4,4]];
+export const shiftModes = ['resize', 'mixed', 'swap'];
 export const intervals = [0, 5, 10, 15, 20, 30, 45, 60, 120, 300];
 
 export function nextLayout(base, current, columns, rows, lastMoved, turn) {
@@ -66,12 +67,30 @@ export function nextLayout(base, current, columns, rows, lastMoved, turn) {
   return best;
 }
 
+// Keep grid slots fixed and exchange their occupants via CSS order.
+// Prefer cards that haven't yet had a turn in the largest slot.
+export function swapLargest(ids, spans, featured) {
+  const sizes = spans.map(area);
+  const largest = Math.max(...sizes);
+  const lead = sizes.indexOf(largest);
+  let other = -1;
+  for (let i = 0; i < ids.length; i++) {
+    if (sizes[i] >= largest) continue;
+    if (other < 0 || (featured.get(ids[i]) ?? -1) < (featured.get(ids[other]) ?? -1)) other = i;
+  }
+  if (other < 0) return null;
+  const swapped = ids.slice();
+  [swapped[lead], swapped[other]] = [ids[other], ids[lead]];
+  return {ids: swapped, lead};
+}
+
 export function createTileMotion(stage, paused) {
-  let timer, board, seconds = 15;
+  let timer, board, seconds = 15, mode = 'resize';
   function paint(spans) {
     const nodes = board.ids.map(id => board.entries.get(id).node);
     const before = nodes.map(n => n.getBoundingClientRect());
     nodes.forEach((n,i) => {
+      n.style.order = i;
       const [w,h] = spans[i];
       n.style.gridColumn = 'span ' + w;
       n.style.gridRow = 'span ' + h;
@@ -96,11 +115,29 @@ export function createTileMotion(stage, paused) {
       const item = entries.get(id);
       return !item || item.node.parentNode !== stage || item.el.props?.loading;
     })) return;
-    const next = nextLayout(base, current, columns, rows, lastMoved, turn);
+    const swap = mode !== 'resize' && swapLargest(ids, current, board.featured);
+    const preferSwap = swap && (mode === 'swap' || turn % 2 === 0);
+    const next = !preferSwap && mode !== 'swap' && nextLayout(base, current, columns, rows, lastMoved, turn);
+    if (!next && swap) {
+      board.featured.set(ids[swap.lead], turn);
+      board.ids = swap.ids;
+      board.turn++;
+      paint(current);
+      return;
+    }
     if (!next) return;
     for (const i of next.changed) lastMoved[i] = turn;
     board.turn++;
     paint(next.spans);
+  }
+  function restoreLayout() {
+    if (!board) return;
+    const changed = board.current !== board.base || board.ids !== board.home;
+    board.ids = board.home;
+    board.featured.clear();
+    board.lastMoved = [];
+    board.turn = 0;
+    if (changed) paint(board.base);
   }
   function schedule() {
     clearInterval(timer);
@@ -109,7 +146,7 @@ export function createTileMotion(stage, paused) {
   return {
     reset() { clearInterval(timer); board = null; },
     restore() {
-      if (board && board.current !== board.base) paint(board.base);
+      restoreLayout();
       board = null;
       clearInterval(timer);
     },
@@ -118,14 +155,17 @@ export function createTileMotion(stage, paused) {
       const base = tiles.map(el => [Number(el.layout?.colSpan || 1), Number(el.layout?.rowSpan || 1)]);
       if (tiles.length < 2 || ![columns,rows,...base.flat()].every(n => Number.isInteger(n) && n > 0 && n <= 12)) return;
       if (base.reduce((sum,s) => sum+area(s),0) !== columns*rows || !pack(base,columns,rows)) return;
-      board = {ids:tiles.map(el=>el.id), entries, base, current:base, columns, rows, lastMoved:[], turn:0};
+      const home = tiles.map(el => el.id);
+      board = {home, ids:home, featured:new Map(), entries, base, current:base, columns, rows, lastMoved:[], turn:0};
       schedule();
     },
-    setIntervalSeconds(value) {
-      if (seconds === value || !intervals.includes(value)) return;
+    configure({shiftSeconds: value, shiftMode}) {
+      if (!intervals.includes(value) || !shiftModes.includes(shiftMode)) return;
+      if (seconds === value && mode === shiftMode) return;
+      if (!value || mode !== shiftMode) restoreLayout();
+      mode = shiftMode;
       seconds = value;
       schedule();
-      if (!seconds && board && board.current !== board.base) paint(board.base);
     },
     replace(id, node) {
       const i = board?.ids.indexOf(id) ?? -1;

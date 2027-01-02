@@ -1,4 +1,4 @@
-import { intervals } from './tile-motion.js';
+import { intervals, shiftModes } from './tile-motion.js?v=2';
 import { options as thinkingOptions, palettes, speed } from './thinking.js';
 import { VALID_ASCII_THEMES, applyAsciiDocumentState } from './asciifin-ui.js?v=2';
 import { VALID_LUT_FILTERS, clampLutIntensity, applyLutFilterState } from './lut-filters.js?v=4';
@@ -37,6 +37,7 @@ export function loadLocalPrefs() {
       asciiTheme: VALID_ASCII_THEMES.includes(raw.asciiTheme) ? raw.asciiTheme : 'phosphor',
       asciiScanlines: raw.asciiScanlines !== false,
       lutFilter: VALID_LUT_FILTERS.includes(raw.lutFilter) ? raw.lutFilter : 'none',
+      shiftMode: shiftModes.includes(raw.shiftMode) ? raw.shiftMode : 'resize',
       shiftSeconds: intervals.includes(raw.shiftSeconds) ? raw.shiftSeconds : 15,
       lutIntensity: clampLutIntensity(raw.lutIntensity ?? 100),
     };
@@ -51,6 +52,7 @@ export function loadLocalPrefs() {
       asciiTheme: 'phosphor',
       asciiScanlines: true,
       lutFilter: 'none',
+      shiftMode: 'resize',
       shiftSeconds: 15,
       lutIntensity: 100,
     };
@@ -1044,6 +1046,8 @@ export function initDisplayControls({
   });
 
   // ---------- Local Device Settings UI ----------
+  const shiftMode = document.getElementById('local-shift-mode');
+  shiftMode?.addEventListener('change', () => updateLocalPrefs({ shiftMode: shiftMode.value }));
   const shiftSelect = document.getElementById('local-shift-seconds');
   if (shiftSelect) {
     for (const value of intervals) {
@@ -1053,6 +1057,10 @@ export function initDisplayControls({
     shiftSelect.addEventListener('change', () => updateLocalPrefs({ shiftSeconds: Number(shiftSelect.value) }));
   }
   function syncLocalSettingsUi() {
+    if (shiftMode) {
+      shiftMode.value = localPrefs.shiftMode;
+      shiftMode.disabled = !localPrefs.shiftSeconds;
+    }
     if (shiftSelect) shiftSelect.value = String(localPrefs.shiftSeconds);
     document.querySelectorAll('#local-mode-group .hd-seg').forEach((b) => {
       b.classList.toggle('active', b.dataset.localMode === localPrefs.modeOverride);
@@ -1152,6 +1160,7 @@ export function initDisplayControls({
       asciiTheme: 'phosphor',
       asciiScanlines: true,
       lutFilter: 'none',
+      shiftMode: 'resize',
       shiftSeconds: 15,
       lutIntensity: 100,
     });
