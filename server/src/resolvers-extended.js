@@ -489,9 +489,15 @@ export async function resolveExtendedAutoTiles(store, helpers, slug, out) {
   const { cacheRemoteImage, geocodeAddress } = helpers;
 
   if (slug === 'auto-joke-tile') {
-    if (!out.jokes && !out.setup && !out.punchline) {
-      const j = await fetchJokes(out);
-      if (j) Object.assign(out, j);
+    const isCliche = typeof out.setup === 'string' && /prefer dark mode/i.test(out.setup);
+    if (!Array.isArray(out.jokes) || !out.jokes.length) {
+      if (!out.setup || isCliche || out.category || out.topic || out.query) {
+        delete out.setup;
+        delete out.punchline;
+        delete out.delivery;
+        const j = await fetchJokes(out);
+        if (j) Object.assign(out, j);
+      }
     }
     return true;
   }
