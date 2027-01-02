@@ -1445,6 +1445,7 @@ function buildElementShell(el, sceneLayout) {
     title.className = 'el-title';
     title.textContent = interpolateText(el.title);
     header.appendChild(title);
+    attachHorizontalAutoScroll(title);
     if (el.subtitle) {
       const sub = document.createElement('span');
       sub.className = 'el-subtitle';
@@ -1471,6 +1472,7 @@ function buildElementShell(el, sceneLayout) {
       t.className = 'tile-photo-title';
       t.textContent = interpolateText(el.title);
       cap.appendChild(t);
+      attachHorizontalAutoScroll(t);
     }
     if (el.subtitle) {
       const s = document.createElement('div');

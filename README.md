@@ -196,6 +196,12 @@ See [`BOT_INSTALL_GUIDE.md`](BOT_INSTALL_GUIDE.md) for registering the MCP serve
 
 ---
 
+## Hands-free playback
+
+Quiz and trivia cards show each question for at least 6.5 seconds, then display the answer for at least 7 seconds. Supply the exact answer text or a zero-based `correctIndex` and an optional `explanation`. Jeopardy cards reveal the category with the answer. Cards advance automatically even if an older payload includes `waitForGuess` or `revealed: false`. JEV selects one quiz deck per board to avoid duplicate clues.
+
+Overflowing single-line titles scroll horizontally. Long quiz content gets additional reading time. Run `node server/test/card-resize.playwright.mjs` to check all 15 ranked tile sizes at three viewport widths. Run `node server/test/all-cards-sizes.playwright.mjs` to check the full renderer and timed transitions. Set `CHROMIUM_PATH` to the browser executable if needed.
+
 ## Rebuilding Tiles & Syncing the Demo Site
 
 ```bash

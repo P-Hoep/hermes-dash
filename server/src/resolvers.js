@@ -901,7 +901,7 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
       : Array.isArray(out.clues)
         ? out.clues
         : null;
-    if (existingList && existingList.length >= 2) {
+    if (existingList && existingList.length >= 1) {
       const cats = [...new Set(existingList.map((c) => c.category).filter(Boolean))];
       return {
         jeopardyBoard: {
@@ -913,7 +913,7 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
     }
     const manualSingle = out.jeopardyBoard?.activeClue || out.activeClue;
     const topic = String(out.topic || out.query || out.jeopardyBoard?.categories?.[0] || out.categories?.[0] || '').trim();
-    if (!manualSingle || (!out.waitForGuess && topic)) {
+    if (!manualSingle || topic) {
       const desired = Math.min(Math.max(Number(out.count) || 5, 3), 12);
       const result = await resolveSmartArtifactData(store, feedManager, 'auto-jeopardy-tile', { ...out, topic: topic || 'science and space', count: desired });
       const fetched = Array.isArray(result.clues)

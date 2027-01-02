@@ -734,10 +734,10 @@ export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAd
       })).filter(c => c.clue && c.response);
     }
     const existingClues = Array.isArray(out.clues) ? out.clues : [];
-    const needMore = !out.waitForGuess && (existingClues.length === 0 || (existingClues.length === 1 && (out.topic || out.query || out.category)));
+    const needMore = existingClues.length === 0 || (existingClues.length === 1 && (out.topic || out.query || out.category));
     if (needMore) {
       const topic = String(out.topic || out.query || out.category || 'science and space').trim();
-      const count = out.waitForGuess ? 1 : Math.min(Math.max(Number(out.count) || 5, 3), 12);
+      const count = Math.min(Math.max(Number(out.count) || 5, 3), 12);
       const vectorUrl = String(process.env.VECTOR_STORE_MCP_URL || 'http://host.docker.internal:8340/mcp').trim();
       let token = String(process.env.OLIVER_MCP_TOKEN || config.authToken || '').trim();
       if (!token && process.env.AUTH_TOKEN_FILE && fs.existsSync(process.env.AUTH_TOKEN_FILE)) {

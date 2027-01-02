@@ -68,12 +68,14 @@ describe('quiz-trivia-show live tile', () => {
       assert.equal(q1.cat, 'Dad Joke Quiz Show');
       assert.equal(q1.idx, 'Q1/3');
       assert.equal(q1.q, 'Why did the scarecrow win an award?');
-      assert.equal(q1.ans, 'He was outstanding in his field.');
-      assert.equal(q1.sub, 'Guess the punchline');
+      assert.equal(q1.ans, '');
+      assert.equal(q1.sub, undefined);
       assert.equal(q1.flipped, false);
 
       // Wait for automatic 3D flip to answer (6.5s interval)
       await page.waitForFunction(() => document.getElementById('flip')?.classList.contains('flipped'), null, { timeout: 8500 });
+
+      assert.equal(await page.locator('#ans').textContent(), 'He was outstanding in his field.');
 
       // 2) Classic single-question + choices + explicit revealed:true
       await page.evaluate(() => {
@@ -115,4 +117,41 @@ describe('quiz-trivia-show live tile', () => {
       await browser.close();
     }
   });
+});
+
+it('cycles hands-free through both quiz variants and scrolls only the long heading', async () => {
+  const browser = await chromium.launch({ executablePath: CHROME });
+  try {
+    const auto = JSON.parse(fs.readFileSync(path.join(path.dirname(SEED_FILE), '10-live-tile-essentials.json')))
+      .find(a => a.slug === 'auto-trivia-tile');
+    for (const tile of [auto, loadQuizArtifact()]) {
+      const page = await browser.newPage({ viewport: { width: 206, height: 174 } });
+      await page.clock.install();
+      const data = { waitForGuess: true, revealed: false, questions: [
+        { category: 'A very long category title for a small television screen', question: 'Which planet has rings?',
+          choices: ['Mars', 'Saturn', 'Venus', 'Mercury'], correctIndex: 1, explanation: 'The rings contain ice.' },
+        { category: 'Math', question: '2 + 2?', choices: ['4','3'], answer: 'A' },
+      ] };
+      await page.setContent(makeDoc(tile, data));
+      await page.clock.runFor(2500);
+      assert.ok(await page.locator('#cat').evaluate(el => el.scrollLeft > 0));
+      assert.equal(await page.locator('#ans').innerText(), '');
+      await page.evaluate(detail => window.dispatchEvent(new CustomEvent('hermes:data', { detail })), data);
+      await page.clock.runFor(5200);
+      assert.equal(await page.locator('#ans').innerText(), 'Saturn');
+      assert.equal(await page.locator('#letter').innerText(), '✓ B');
+      assert.equal(await page.locator('#exp').innerText(), 'The rings contain ice.');
+      await page.clock.runFor(7300);
+      assert.equal(await page.locator('#q').innerText(), '2 + 2?');
+      assert.equal(await page.locator('#cat').evaluate(el => el.scrollLeft), 0);
+      await page.clock.runFor(6500);
+      assert.equal(await page.locator('#ans').innerText(), '4');
+      await page.evaluate(detail => window.dispatchEvent(new CustomEvent('hermes:data', { detail })),
+        { ...tile.defaultData, question: 'What is 3 + 3?', choices: ['5', '6'], answer: '6', revealed: false });
+      assert.equal(await page.locator('#q').innerText(), 'What is 3 + 3?');
+      await page.clock.runFor(7300);
+      assert.equal(await page.locator('#ans').innerText(), '6');
+      await page.close();
+    }
+  } finally { await browser.close(); }
 });

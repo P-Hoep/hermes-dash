@@ -1188,6 +1188,8 @@ export function createDisplayMcpServer(store, hooks = {}) {
     const out = { ...(resolvedData && typeof resolvedData === 'object' ? resolvedData : {}) };
     if (artifact?.defaultData && typeof artifact.defaultData === 'object') {
       for (const [k, v] of Object.entries(artifact.defaultData)) {
+        // A nested demo deck would take precedence over a live flat question.
+        if (k === 'quizShow' && (out.question || out.questions || out.items || out.quiz || out.clues)) continue;
         if (out[k] === undefined && store.state.data[k] === undefined) {
           out[k] = v;
         }
@@ -1748,9 +1750,6 @@ export function createDisplayMcpServer(store, hooks = {}) {
         if (props.loading && props.artifactSlug === args.slug) {
           const preset = props.instanceData || {};
           if (args.slug === 'auto-movie-tile' && preset.poster) args.data = { ...args.data, poster: true };
-          if (args.slug === 'auto-jeopardy-tile' && preset.waitForGuess) {
-            args.data = { ...args.data, waitForGuess: true, revealed: false, count: 1 };
-          }
         }
         Object.assign(args, { colSpan: reserved.layout.colSpan, rowSpan: reserved.layout.rowSpan });
       }

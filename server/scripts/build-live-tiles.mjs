@@ -2,6 +2,7 @@ import {colorRamp, palettes} from '../public/app/thinking.js';
 import { buildCharts } from './build-charts.mjs';
 import { buildGlanceTiles } from './build-glance-tiles.mjs';
 import { buildThinkingTiles } from './build-thinking-tiles.mjs';
+import { quizCard } from './quiz-card.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,7 +102,13 @@ body.night.neutral .face { background: linear-gradient(145deg, #161f35, #0b1120)
   overflow: hidden; white-space: nowrap;
 }
 .foot > span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.foot > span:last-child { flex-shrink: 0; }
+.foot > span:last-child:not(:first-child) { flex-shrink: 0; }
+.foot:empty { display:none }
+.eyebrow, .vs-name, .tl-ttl, .ck-lbl { min-width:0; max-width:100% }
+.top { flex-shrink:0 }
+.big, .sub { overflow-wrap:anywhere }
+.top > .pill { max-width:50%; overflow:hidden }
+
 @media (max-width: 215px) and (max-height: 185px) {
   .face { padding: 8px 10px; gap: 4px; }
   .pill, .foot, .top .eyebrow:nth-child(2) { display: none !important; }
@@ -166,7 +173,8 @@ function setText(id, val) {
 }
 function startAutoScroll() {
   // Measure on changes only. A tile with no overflow needs no scroll timer.
-  const selector = '.mid, .scroll-body, .face.back, .row span:first-child';
+  const labels = '.top .pill, .eyebrow, .hero, .foot > span:first-child, .glance > *, .asc-pill, #heading, #legend span, .vs-name, .tl-ttl, .ck-lbl, .mp-cell-ttl, .mp-cttl, .row span:first-child';
+  const selector = '.mid, .scroll-body, .face.back, ' + labels;
   const states = new WeakMap();
   let moving = [], timer, pending;
   function tick() {
@@ -185,12 +193,23 @@ function startAutoScroll() {
     moving = [];
     if (!document.hidden) {
       for (const el of document.querySelectorAll(selector)) {
-        const row = el.matches('.row span:first-child');
-        const max = row ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
-        if (max <= 4) continue;
-        const state = states.get(el) || { pos: 0, dir: 1, pause: 22 };
+        const row = el.matches(labels);
+        const prop = row ? 'scrollLeft' : 'scrollTop';
+        const size = row ? el.clientWidth : el.clientHeight;
+        const max = (row ? el.scrollWidth : el.scrollHeight) - size;
+        if (!size || max <= (row ? 1 : 4)) {
+          if (states.delete(el)) el[prop] = 0;
+          continue;
+        }
+        const text = row ? el.textContent : el.firstElementChild;
+        let state = states.get(el);
+        if (!state || state.text !== text || state.size !== size || el[prop] === 0 && state.pos > 2) {
+          el[prop] = 0;
+          state = { pos: 0, dir: 1, pause: 22, text, size };
+        }
+        if (row && el.style.textOverflow !== 'clip') el.style.textOverflow = 'clip';
         states.set(el, state);
-        moving.push({ el, prop: row ? 'scrollLeft' : 'scrollTop', max, state });
+        moving.push({ el, prop, max, state });
       }
     }
     if (moving.length && !timer) timer = setInterval(tick, 45);
@@ -199,14 +218,15 @@ function startAutoScroll() {
   function schedule() {
     if (!pending) pending = requestAnimationFrame(measure);
   }
-  if (!document.querySelector(selector)) return;
+  if (!document.querySelector(selector) && !document.querySelector('#root')) return;
+  document.fonts?.ready.then(schedule);
   new MutationObserver(schedule).observe(document.body, { childList:true, subtree:true, characterData:true });
   window.addEventListener('resize', schedule);
   document.addEventListener('visibilitychange', measure);
   document.addEventListener('load', schedule, true);
   measure();
 }
-setTimeout(startAutoScroll, 500);
+requestAnimationFrame(startAutoScroll);
 `;
 
 function tileArtifact({ slug, name, description, tags, dataKeys, defaultData, bgDark, bgLight, neutral = false, html, extraCss = '', js }) {
@@ -1258,44 +1278,7 @@ setInterval(() => { if (hasSum) document.getElementById('slides').classList.togg
     defaultData: { count: 5 },
     bgDark: 'linear-gradient(135deg, #0f766e, #115e59)',
     bgLight: 'linear-gradient(135deg, #14b8a6, #0d9488)',
-    html: `<div class="tile"><div class="flip" id="flip">
-      <div class="face">
-        <div class="top"><span class="eyebrow" id="cat">TRIVIA</span><span class="pill" id="num">Q1</span></div>
-        <div class="mid"><div class="big" id="q">Loading trivia…</div></div>
-        <div class="foot"><span>Answer flips soon…</span></div>
-      </div>
-      <div class="face back">
-        <div class="top"><span class="eyebrow">ANSWER</span><span class="pill">✓</span></div>
-        <div class="mid"><div class="big" id="ans" style="color:#6ee7b7"></div></div>
-        <div class="foot"><span id="cat2"></span></div>
-      </div>
-    </div></div>`,
-    js: `
-let qs = [], i = 0, flipped = false;
-function show() {
-  if (!qs.length) return;
-  const item = qs[i % qs.length];
-  setText('cat', item.category || 'TRIVIA');
-  setText('cat2', item.category || '');
-  setText('num', 'Q' + ((i % qs.length) + 1));
-  setText('q', item.question || '');
-  setText('ans', item.answer || '');
-}
-function render(raw) {
-  applyTheme(raw);
-  if (raw && Array.isArray(raw.questions) && raw.questions.length) {
-    qs = raw.questions; i = 0; show();
-  }
-}
-render(window.HERMES_DATA || {});
-window.addEventListener('hermes:data', e => render(e.detail || {}));
-setInterval(() => {
-  if (!qs.length) return;
-  flipped = !flipped;
-  document.getElementById('flip').classList.toggle('flipped', flipped);
-  if (!flipped) { i++; setTimeout(show, 300); }
-}, 6500);
-`,
+    ...quizCard,
   }),
   tileArtifact({
     slug: 'auto-video-tile',

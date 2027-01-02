@@ -543,11 +543,11 @@ body.mode-light .ambient-metro-bar { background: rgba(15, 23, 42, 0.12); }
   color: #ffffff;
   pointer-events: none;
 }
-.tile-photo-title { font-size: clamp(12px, 7.5cqmin, 26px); font-weight: 700; line-height: 1.18; text-shadow: 0 2px 10px rgba(0,0,0,0.7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-photo-title { font-size: clamp(12px, 7.5cqmin, 26px); font-weight: 700; line-height: 1.18; text-shadow: 0 2px 10px rgba(0,0,0,0.7); overflow: hidden; min-width: 0; text-overflow: clip; white-space: nowrap; }
 .tile-photo-sub { font-size: clamp(10px, 5cqmin, 17px); color: rgba(255,255,255,0.84); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .el-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: clamp(4px, 3cqmin, 10px); flex-shrink: 0; }
-.el-title { font-size: clamp(11px, 8cqmin, 26px); font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.el-title { font-size: clamp(11px, 8cqmin, 26px); font-weight: 700; letter-spacing: -0.01em; overflow: hidden; min-width: 0; text-overflow: clip; white-space: nowrap; }
 .el-subtitle { font-size: clamp(9px, 5.5cqmin, 16px); color: var(--muted); }
 .el-body { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; display: flex; flex-direction: column; }
 .el-body::-webkit-scrollbar { display: none; }

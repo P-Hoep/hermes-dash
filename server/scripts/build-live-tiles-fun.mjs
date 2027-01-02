@@ -1,3 +1,4 @@
+import { jeopardyCard } from './jeopardy-card.mjs';
 // 9 Zero-Key Fun & Utility Auto-Populating Live Tiles (-> 12-zero-key-fun-live.json)
 
 export function buildZeroKeyFunTiles(tileArtifact) {
@@ -629,88 +630,13 @@ setInterval(() => { if (hasBack) document.getElementById('flip').classList.toggl
     tileArtifact({
       slug: 'auto-jeopardy-tile',
       name: 'Auto Jeopardy! Vector Clue Live Tile',
-      description: 'Zero-effort Jeopardy! Live Tile powered by your `jeopardy` vector-store library! Pass `{ topic: "octopuses" }` (or any topic/query, optional `count: 5`) — server queries the vector store, displays iconic Jeopardy! blue clues with golden $value & category on front, and flips in 3D to reveal the answer on the back!',
+      description: 'Zero-effort Jeopardy! Live Tile powered by your `jeopardy` vector-store library! Pass `{ topic: "octopuses" }` (or any topic/query, optional `count: 5`) — server queries the vector store, displays iconic Jeopardy! blue clues with a dollar value on the front, and flips in 3D to reveal the answer on the back!',
       tags: ['auto', 'jeopardy', 'trivia', 'quiz', 'game', 'vector-store'],
-      dataKeys: ['topic', 'query', 'count', 'clues', 'waitForGuess', 'revealed'],
+      dataKeys: ['topic', 'query', 'count', 'clues', 'revealed'],
       defaultData: {},
       bgDark: 'linear-gradient(135deg, #0b18c8, #050a6e)',
       bgLight: 'linear-gradient(135deg, #1d4ed8, #1e3a8a)',
-      extraCss: `.val{color:#fbbf24;font-weight:900;letter-spacing:.04em}.clue-txt{font-family:Georgia,"Times New Roman",serif;font-weight:700;text-transform:uppercase;letter-spacing:.02em;text-shadow:0 2px 6px rgba(0,0,0,.55);line-height:1.26;font-size:clamp(11px,8.2vmin,28px)}.clue-txt.med{font-size:clamp(10px,6.6vmin,22px)}.clue-txt.sm{font-size:clamp(9px,5.4vmin,18px)}.ans-txt{color:#fde047;font-weight:900;font-size:clamp(14px,12vmin,42px);line-height:1.15;text-shadow:0 2px 8px rgba(0,0,0,.45)}.ans-txt.med{font-size:clamp(12px,8.5vmin,30px)}.ans-txt.sm{font-size:clamp(11px,6.6vmin,22px)}`,
-      html: `<div class="tile"><div class="flip" id="flip">
-        <div class="face">
-          <div class="top"><span class="eyebrow" id="cat">JEOPARDY!</span><span class="eyebrow val" id="val">$400</span></div>
-          <div class="mid" style="justify-content:center"><div class="clue-txt" id="clue"></div></div>
-          <div class="foot"><span id="yr"></span><span id="idx"></span></div>
-        </div>
-        <div class="face back" style="background:linear-gradient(135deg,#04088a,#030552)">
-          <div class="top"><span class="eyebrow" id="cat2">RESPONSE</span><span class="eyebrow val" id="val2"></span></div>
-          <div class="mid" style="justify-content:center"><div class="ans-txt" id="ans"></div></div>
-          <div class="foot"><span id="dd"></span><span id="idx2"></span></div>
-        </div>
-      </div></div>`,
-      js: `
-let clues = [], pos = 0, flipped = false, manual = false, lastSig = '';
-function fitClass(el, base, text) {
-  if (!el) return;
-  const s = String(text || '');
-  el.textContent = s;
-  el.className = base + (s.length > 130 ? ' sm' : s.length > 65 ? ' med' : '');
-}
-function paint() {
-  if (!clues.length) {
-    setText('cat', 'JEOPARDY!');
-    setText('val', '');
-    fitClass(document.getElementById('clue'), 'clue-txt', 'Pass any topic to draw real Jeopardy! clues.');
-    return;
-  }
-  const c = clues[pos % clues.length];
-  const dollar = typeof c.value === 'string' && c.value.startsWith('$') ? c.value : '$' + (c.value || 400);
-  const idxText = clues.length > 1 ? ((pos % clues.length) + 1) + ' / ' + clues.length : '';
-  setText('cat', c.category || 'JEOPARDY!');
-  setText('cat2', c.category || 'RESPONSE');
-  setText('val', dollar);
-  setText('val2', dollar);
-  fitClass(document.getElementById('clue'), 'clue-txt', c.clue || '');
-  fitClass(document.getElementById('ans'), 'ans-txt', manual && !flipped ? '' : (c.response || c.answer || ''));
-  setText('yr', c.year ? String(c.year) : '');
-  setText('idx', idxText);
-  setText('idx2', idxText);
-  setText('dd', c.dailyDouble ? 'DAILY DOUBLE' : '');
-}
-function render(raw) {
-  applyTheme(raw);
-  const d = raw || {};
-  if (Array.isArray(d.clues) && d.clues.length) {
-    const hold = d.waitForGuess === true;
-    const show = hold && d.revealed === true;
-    const sig = JSON.stringify(d.clues);
-    if (manual === hold && (!hold || show === flipped) && sig === lastSig) return;
-    lastSig = sig;
-    manual = hold;
-    clues = d.clues;
-    pos = 0;
-    flipped = show;
-    document.getElementById('flip').classList.toggle('flipped', show);
-    paint();
-  } else {
-    paint();
-  }
-}
-render(window.HERMES_DATA || {});
-window.addEventListener('hermes:data', e => render(e.detail || {}));
-setInterval(() => {
-  if (manual || !clues.length) return;
-  const fl = document.getElementById('flip');
-  if (!flipped) {
-    flipped = true;
-    fl.classList.add('flipped');
-  } else {
-    flipped = false;
-    fl.classList.remove('flipped');
-    setTimeout(() => { if (!manual) { pos = (pos + 1) % clues.length; paint(); } }, 450);
-  }
-}, 8000);
-`,
+      ...jeopardyCard,
     }),
     tileArtifact({
       slug: 'auto-nasa-tile',

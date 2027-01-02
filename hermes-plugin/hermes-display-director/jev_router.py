@@ -104,7 +104,7 @@ def _plan_cache_key(
     norm_tools = re.sub(r"\s+", " ", (tool_notes or "").strip().lower())[:300]
     payload = json.dumps(
         {
-            "v": 2,
+            "v": 5,
             "u": norm_user,
             "r": hashlib.sha256(norm_reply.encode("utf-8")).hexdigest()[:16] if norm_reply else "",
             "t": hashlib.sha256(norm_tools.encode("utf-8")).hexdigest()[:12] if norm_tools else "",
@@ -1132,6 +1132,44 @@ _RE_WANTS_PLAN_DETAIL = re.compile(
 )
 
 
+QUIZ_TILES = {"auto-jeopardy-tile", "jeopardy-trivia-grid", "quiz-trivia-show", "auto-trivia-tile"}
+
+
+def _one_quiz_per_board(ranked, message=""):
+    """Two simultaneous decks can reveal each other's answers."""
+    omit_cards = any(c["slug"] in QUIZ_TILES for c in ranked) and not re.search(r"\bflash\s*cards?\b", message, re.I)
+    seen = False
+    for candidate in ranked:
+        if omit_cards and candidate["slug"] == "flashcard-study-deck":
+            continue
+        if candidate["slug"] in QUIZ_TILES:
+            if seen:
+                continue
+            seen = True
+        yield candidate
+
+
+def _quiz_surround(slots, catalog):
+    """Use local visuals for low-scoring filler so it cannot echo the quiz."""
+    if not slots or slots[0]["slug"] not in QUIZ_TILES:
+        return slots
+    keep = [s for s in slots if s.get("role") != "fill" or s["scoreRaw"] >= FINAL_RAW_SCORE_MIN]
+    used = {s["slug"] for s in keep}
+    pool = [(slug, data) for slug, data in AMBIENT_ACCENT_POOL
+            if slug in catalog and slug not in used and slug != "auto-history-today-tile"]
+    if not pool:
+        return slots
+    # Mix clocks and weather with graphics instead of clustering similar cards.
+    pool = pool[::2] + pool[1::2]
+    for i in range(len(slots) - len(keep)):
+        slug, data = pool[i % len(pool)]
+        keep.append({"role": "accent", "slug": slug, "presetData": dict(data),
+                     "dataKeys": catalog[slug].get("dataKeys") or [],
+                     "coverage": _coverage_for_tile(slug), "primaryCoverage": "ambient_decor",
+                     "scoreRaw": 0.0, "score": 0.0, "_rankScore": 0.0})
+    return keep
+
+
 def _distinct_views(finalists, message):
     """Deduplicate overlapping tiles and drop tiles missing required inputs (URLs, data, etc.)."""
     slugs = {f["slug"] for f in finalists}
@@ -1211,11 +1249,6 @@ def _distinct_views(finalists, message):
         drop.add("speaker-health-map")
     if "auto-jeopardy-tile" in slugs and re.search(r"\bjeopardy\b", message, re.I):
         drop.update({"jeopardy-trivia-grid", "quiz-trivia-show", "flashcard-study-deck", "auto-trivia-tile"})
-        if re.search(r"\b(guess|wait|before revealing|hold|don['’]t reveal|do not reveal)\b", message, re.I):
-            for f in finalists:
-                if f["slug"] == "auto-jeopardy-tile":
-                    f["count"] = 1
-                    f["presetData"].update(waitForGuess=True, count=1)
     links = re.findall(r"""https?://[^\s<>"']+""", message, re.I)
     if len(links) == 1 and re.search(r"\bqr\b", message, re.I):
         for f in finalists:
@@ -1758,6 +1791,8 @@ def route_tiles(
         reverse=True,
     )
 
+    sorted_finalists = list(_one_quiz_per_board(sorted_finalists, user_msg))
+
     default_preset_by_slug = {slug: preset for slug, preset in AMBIENT_ACCENT_POOL}
 
     def _make_entry(
@@ -1860,7 +1895,9 @@ def route_tiles(
         selected_slugs = {s["slug"] for s in expanded_slots}
         fallback_pool: list[tuple[float, str]] = []
         for prob, slug in ranked_tile_probs:
-            if slug in selected_slugs or slug not in tile_by_slug or slug.startswith("thinking-"):
+            if slug == "flashcard-study-deck" and selected_slugs.intersection(QUIZ_TILES):
+                continue
+            if slug in selected_slugs or slug in QUIZ_TILES or slug not in tile_by_slug or slug.startswith("thinking-"):
                 continue
             if slug in {"auto-firecrawl-tile", "auto-webshot-tile", "auto-qr-tile", "custom-video-player"} and not has_url_or_web:
                 continue
@@ -1953,7 +1990,7 @@ def route_tiles(
 
     layout_max = _layout_count_limit(expanded_slots, tile_min)
     n_slots = random.SystemRandom().randint(tile_min, layout_max)
-    expanded_slots = expanded_slots[:n_slots]
+    expanded_slots = _quiz_surround(expanded_slots[:n_slots], tile_by_slug)
 
     # Assign importance-weighted hole-free 6x4 spans from JEV's final ranking scores:
     # super-important top tile(s) get noticeably larger spans and the remaining tiles

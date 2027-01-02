@@ -369,7 +369,7 @@ window.addEventListener('hermes:data', e => render(e.detail || {}));
         <div class="face">
           <div class="top"><span class="eyebrow" id="cat">DAD JOKE</span><span class="pill" id="idx">1/1</span></div>
           <div class="mid" style="justify-content:center"><div class="jk-txt" id="setup">Loading joke…</div></div>
-          <div class="foot"><span>Punchline flips soon…</span><span id="cnt"></span></div>
+          <div class="foot"><span id="cnt"></span></div>
         </div>
         <div class="face back">
           <div class="top"><span class="eyebrow">PUNCHLINE</span><span class="pill">😄</span></div>
@@ -922,7 +922,7 @@ setInterval(tick, 1000);
 @keyframes mpFill{from{transform:scaleX(0);transform-origin:left}to{transform:scaleX(1);transform-origin:left}}
 .mp-bar{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .mp-cap{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:clamp(9px,3.6vmin,18px);display:flex;flex-direction:column;gap:clamp(2px,1vmin,6px)}
-.mp-cttl{font-weight:800;font-size:clamp(13px,6.8vmin,28px);line-height:1.12;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.75);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mp-cttl{font-weight:800;font-size:clamp(13px,6.8vmin,28px);line-height:1.12;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.75);white-space:nowrap;overflow:hidden}
 .mp-ctxt{font-size:clamp(10px,4.4vmin,17px);line-height:1.28;color:rgba(241,245,249,.92);text-shadow:0 1px 6px rgba(0,0,0,.85);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .mp-grid-wrap{display:flex;flex-direction:column;width:100%;height:100%;background:#060a14}
 .mp-grid-hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:clamp(5px,2vmin,10px) clamp(8px,3vmin,14px);background:rgba(15,23,42,.92);border-bottom:1px solid rgba(255,255,255,.12);flex-shrink:0}

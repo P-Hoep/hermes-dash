@@ -1,3 +1,5 @@
+import { quizCard } from './quiz-card.mjs';
+import { jeopardyCard } from './jeopardy-card.mjs';
 // Authentic Windows Live Tile rewrites for seed sets 04, 05, 06, 07, 08, 09 (33 tiles).
 // Every tile uses crisp vmin typography, full-tile 3D flips/peeks, smooth auto-scroll,
 // Day/Night __theme support, zero fake clutter, and lightweight GPU-friendly rendering!
@@ -1082,146 +1084,13 @@ render(window.HERMES_DATA || {}); window.addEventListener('hermes:data', e => re
     tileArtifact({
       slug: 'quiz-trivia-show',
       name: 'Quiz Show Live Tile',
-      description: 'Interactive Voice Quiz Show Live Tile! Flips smoothly between question (+ optional choices) and revealed answer, cycling through multiple questions automatically. Accepts `{ quizShow: { title?, subtitle?, category?, questions: [{ question, answer, choices?, explanation? }, ...] } }` or single-question `{ quizShow: { category, question, choices: [], answer, revealed? } }`.',
+      description: 'Hands-free Quiz Show Live Tile! Flips smoothly between question (+ optional choices) and revealed answer, cycling through multiple questions automatically. Accepts `{ quizShow: { title?, category?, questions: [{ question, answer, choices?, explanation? }, ...] } }` or single-question `{ quizShow: { category, question, choices: [], answer, revealed? } }`.',
       tags: ['quiz', 'trivia', 'game'],
       dataKeys: ['quizShow', 'questions', 'title', 'category', 'question', 'choices', 'answer', 'revealed'],
       defaultData: { quizShow: { category: 'QUIZ', question: 'Which planet has the most prominent ring system?', choices: ['Mars', 'Saturn', 'Venus', 'Mercury'], answer: 'Saturn' } },
       bgDark: 'linear-gradient(135deg, #6d28d9, #3b0764)',
       bgLight: 'linear-gradient(135deg, #7c3aed, #5b21b6)',
-      extraCss: `.qz-q{font-weight:800;line-height:1.18;letter-spacing:-0.02em;font-size:clamp(14px,11vmin,42px)}.qz-q.med{font-size:clamp(12px,8.2vmin,30px)}.qz-q.sm{font-size:clamp(11px,6.5vmin,22px)}.qz-ans{font-weight:800;line-height:1.18;color:#6ee7b7;font-size:clamp(16px,13vmin,52px)}.qz-ans.med{font-size:clamp(13px,9.2vmin,34px)}.qz-ans.sm{font-size:clamp(11px,6.8vmin,24px)}`,
-      html: `<div class="tile"><div class="flip" id="flip">
-        <div class="face">
-          <div class="top"><span class="eyebrow" id="cat">QUIZ</span><span class="pill" id="idx" style="display:none"></span></div>
-          <div class="mid" id="frontMid"><div class="qz-q" id="q"></div><div class="rows" id="ch"></div></div>
-          <div class="foot"><span id="sub"></span><span id="hint"></span></div>
-        </div>
-        <div class="face back">
-          <div class="top"><span class="eyebrow" id="cat2">ANSWER</span><span class="pill" id="idx2" style="display:none"></span></div>
-          <div class="mid" style="justify-content:center"><div class="qz-ans" id="ans"></div><div class="sub" id="exp"></div></div>
-          <div class="foot"><span id="sub2">ANSWER</span><span id="hint2"></span></div>
-        </div>
-      </div></div>`,
-      js: `
-let items = [], pos = 0, flipped = false, manualFlip = null, lastSig = '';
-let showTitle = 'QUIZ', showSubtitle = '';
-function pickStr(v) {
-  if (v === null || v === undefined) return '';
-  if (typeof v === 'object') return String(v.text || v.label || v.value || '').trim();
-  return String(v).trim();
-}
-function normChoices(rawChoices) {
-  if (!Array.isArray(rawChoices)) return [];
-  return rawChoices.map(pickStr).filter(Boolean).slice(0, 4);
-}
-function normItem(it, fallbackCat) {
-  if (!it || typeof it !== 'object') return null;
-  const choices = normChoices(it.choices || it.options || it.answers);
-  const question = pickStr(it.question ?? it.q ?? it.prompt ?? it.clue ?? it.front ?? it.setup ?? it.text);
-  let answer = pickStr(it.answer ?? it.a ?? it.response ?? it.back ?? it.punchline ?? it.correctAnswer);
-  if (!answer && choices.length && Number.isInteger(it.correctIndex) && choices[it.correctIndex]) {
-    answer = choices[it.correctIndex];
-  }
-  if (!question && !answer) return null;
-  const explanation = pickStr(it.explanation ?? it.detail ?? it.note ?? it.fact);
-  const category = pickStr(it.category || it.topic) || fallbackCat || 'QUIZ';
-  return { category, question: question || 'Quiz', choices, answer: answer || '—', explanation };
-}
-function extractQuiz(raw) {
-  const r = raw && typeof raw === 'object' ? raw : {};
-  const qsObj = r.quizShow;
-  const d = qsObj && typeof qsObj === 'object' && !Array.isArray(qsObj) ? qsObj : r;
-  const title = pickStr(d.category || d.title || d.topic || r.category || r.title || r.topic) || 'QUIZ';
-  const subtitle = pickStr(d.subtitle || r.subtitle || '');
-  let list = [];
-  if (Array.isArray(qsObj)) list = qsObj;
-  else if (Array.isArray(d.questions)) list = d.questions;
-  else if (Array.isArray(d.items)) list = d.items;
-  else if (Array.isArray(d.quiz)) list = d.quiz;
-  else if (Array.isArray(d.clues)) list = d.clues;
-  else if (Array.isArray(r.questions)) list = r.questions;
-  else if (Array.isArray(r.items)) list = r.items;
-  let norm = list.map(it => normItem(it, title)).filter(Boolean);
-  if (!norm.length) {
-    const single = normItem(d, title) || normItem(r, title);
-    if (single) norm = [single];
-  }
-  const hasRevealed = typeof d.revealed === 'boolean' || typeof r.revealed === 'boolean';
-  const revVal = typeof d.revealed === 'boolean' ? d.revealed : Boolean(r.revealed);
-  const wait = Boolean(d.waitForGuess ?? r.waitForGuess);
-  const manual = hasRevealed ? revVal : (wait ? false : null);
-  return { title, subtitle, items: norm, manual };
-}
-function fit(id, base, text, hasChoices) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const s = String(text || '');
-  el.textContent = s;
-  const medAt = hasChoices ? 36 : 52;
-  const smAt = hasChoices ? 78 : 110;
-  el.className = base + (s.length > smAt ? ' sm' : s.length > medAt ? ' med' : '');
-}
-function paint() {
-  if (!items.length) {
-    setText('cat', showTitle || 'QUIZ');
-    setText('q', 'Waiting for quiz question…');
-    setText('ans', '');
-    return;
-  }
-  const cur = items[pos % items.length];
-  const progress = items.length > 1 ? 'Q' + ((pos % items.length) + 1) + '/' + items.length : '';
-  const idx1 = document.getElementById('idx');
-  const idx2 = document.getElementById('idx2');
-  if (idx1) { idx1.textContent = progress; idx1.style.display = progress ? '' : 'none'; }
-  if (idx2) { idx2.textContent = progress; idx2.style.display = progress ? '' : 'none'; }
-  setText('cat', cur.category || showTitle || 'QUIZ');
-  setText('cat2', 'ANSWER');
-  fit('q', 'qz-q', cur.question, cur.choices.length > 0);
-  fit('ans', 'qz-ans', cur.answer, false);
-  setText('exp', cur.explanation || '');
-  const fm = document.getElementById('frontMid');
-  if (fm) fm.style.justifyContent = cur.choices.length ? 'flex-start' : 'center';
-  const ch = document.getElementById('ch'); ch.innerHTML = '';
-  cur.choices.forEach((c, i) => {
-    const r = document.createElement('div'); r.className = 'row';
-    const a = document.createElement('span'); a.textContent = String.fromCharCode(65 + i) + '. ' + c;
-    r.appendChild(a); ch.appendChild(r);
-  });
-  setText('sub', showSubtitle || (cur.choices.length ? '' : 'Guess the answer'));
-  setText('hint', manualFlip === null ? 'Flips soon…' : '');
-  setText('sub2', cur.category || showTitle || 'ANSWER');
-  setText('hint2', items.length > 1 ? (((pos % items.length) + 1) + ' / ' + items.length) : '');
-}
-function render(raw) {
-  applyTheme(raw);
-  const qz = extractQuiz(raw);
-  showTitle = qz.title;
-  showSubtitle = qz.subtitle;
-  manualFlip = qz.manual;
-  const sig = JSON.stringify(qz.items);
-  if (sig !== lastSig) {
-    lastSig = sig;
-    items = qz.items;
-    pos = 0;
-    flipped = manualFlip === true;
-    document.getElementById('flip').classList.toggle('flipped', flipped);
-  } else if (manualFlip !== null) {
-    flipped = manualFlip;
-    document.getElementById('flip').classList.toggle('flipped', flipped);
-  }
-  paint();
-}
-render(window.HERMES_DATA || {});
-window.addEventListener('hermes:data', e => render(e.detail || {}));
-setInterval(() => {
-  if (!items.length || manualFlip !== null) return;
-  flipped = !flipped;
-  document.getElementById('flip').classList.toggle('flipped', flipped);
-  if (!flipped && items.length > 1) {
-    pos = (pos + 1) % items.length;
-    setTimeout(paint, 320);
-  }
-}, 6500);
-`,
+      ...quizCard,
     }),
     tileArtifact({
       slug: 'flashcard-study-deck',
@@ -1244,16 +1113,14 @@ setInterval(() => {
         <div class="face">
           <div class="top"><span class="eyebrow" id="tp">FLASHCARD</span><span class="eyebrow" id="idx"></span></div>
           <div class="mid" style="justify-content:center"><div class="fc-txt" id="fr"></div></div>
-          <div class="foot"><span id="tag">QUESTION</span><span id="cnt"></span></div>
         </div>
         <div class="face back" style="background:linear-gradient(135deg,#005a9e,#00345c)">
           <div class="top"><span class="eyebrow" id="tp2">ANSWER</span><span class="eyebrow" id="idx2"></span></div>
           <div class="mid" style="justify-content:center"><div class="fc-back" id="bk"></div></div>
-          <div class="foot"><span>ANSWER</span><span id="cnt2"></span></div>
         </div>
       </div></div>`,
       js: `
-let cards = [], pos = 0, flipped = false, manualFlip = null, lastSig = '', topicLabel = 'FLASHCARD';
+let cards = [], pos = 0, flipped = false, lastSig = '', topicLabel = 'FLASHCARD';
 function pickTxt(v) {
   if (v === null || v === undefined) return '';
   if (typeof v === 'object') return String(v.text || v.term || v.title || v.front || v.question || v.answer || v.definition || v.back || '').trim();
@@ -1297,7 +1164,7 @@ function fitText(id, base, text) {
 function paint() {
   setText('tp', topicLabel);
   if (!cards.length) {
-    setText('idx', ''); setText('idx2', ''); setText('cnt', ''); setText('cnt2', '');
+    setText('idx', ''); setText('idx2', '');
     setText('tp2', 'ANSWER');
     fitText('fr', 'fc-txt', 'No flashcards loaded');
     fitText('bk', 'fc-back', 'Pass a topic and cards array to study.');
@@ -1307,8 +1174,6 @@ function paint() {
   const progress = cards.length > 1 ? ((pos % cards.length) + 1) + ' / ' + cards.length : '';
   setText('idx', progress);
   setText('idx2', progress);
-  setText('cnt', cards.length > 1 ? 'DECK' : '');
-  setText('cnt2', cards.length > 1 ? 'DECK' : '');
   setText('tp2', topicLabel);
   fitText('fr', 'fc-txt', c.front);
   fitText('bk', 'fc-back', c.back);
@@ -1325,19 +1190,12 @@ function render(raw) {
     flipped = deck.manual === true;
     document.getElementById('flip').classList.toggle('flipped', flipped);
   }
-  if (deck.manual !== null) {
-    manualFlip = deck.manual;
-    flipped = deck.manual;
-    document.getElementById('flip').classList.toggle('flipped', flipped);
-  } else {
-    manualFlip = null;
-  }
   paint();
 }
 render(window.HERMES_DATA || {});
 window.addEventListener('hermes:data', e => render(e.detail || {}));
 setInterval(() => {
-  if (manualFlip !== null || !cards.length) return;
+  if (!cards.length) return;
   const fl = document.getElementById('flip');
   if (!flipped) {
     flipped = true;
@@ -1346,7 +1204,7 @@ setInterval(() => {
     flipped = false;
     fl.classList.remove('flipped');
     if (cards.length > 1) {
-      setTimeout(() => { if (manualFlip === null && !flipped) { pos = (pos + 1) % cards.length; paint(); } }, 450);
+      setTimeout(() => { if (!flipped) { pos = (pos + 1) % cards.length; paint(); } }, 450);
     }
   }
 }, 7000);
@@ -1427,108 +1285,7 @@ render(window.HERMES_DATA || {}); window.addEventListener('hermes:data', e => re
       },
       bgDark: 'linear-gradient(135deg, #0b18c8, #050a6e)',
       bgLight: 'linear-gradient(135deg, #1d4ed8, #1e40af)',
-      extraCss: `.jval{color:#fde047;font-weight:900;letter-spacing:.04em}.jclue{font-family:Georgia,"Times New Roman",serif;font-weight:700;text-transform:uppercase;letter-spacing:.02em;text-shadow:0 2px 6px rgba(0,0,0,.55);line-height:1.26;font-size:clamp(11px,8.2vmin,28px)}.jclue.med{font-size:clamp(10px,6.6vmin,22px)}.jclue.sm{font-size:clamp(9px,5.4vmin,18px)}.jans{color:#fde047;font-weight:900;font-size:clamp(14px,12vmin,42px);line-height:1.15;text-shadow:0 2px 8px rgba(0,0,0,.45)}.jans.med{font-size:clamp(12px,8.5vmin,30px)}.jans.sm{font-size:clamp(11px,6.6vmin,22px)}`,
-      html: `<div class="tile"><div class="flip" id="flip">
-        <div class="face">
-          <div class="top"><span class="eyebrow" id="cat">JEOPARDY!</span><span class="eyebrow jval" id="val">$400</span></div>
-          <div class="mid" style="justify-content:center"><div class="jclue" id="clue"></div></div>
-          <div class="foot"><span id="cats"></span><span id="idx"></span></div>
-        </div>
-        <div class="face back" style="background:linear-gradient(135deg,#04088a,#030552)">
-          <div class="top"><span class="eyebrow jval" id="cat2">RESPONSE</span><span class="eyebrow jval" id="val2"></span></div>
-          <div class="mid" style="justify-content:center"><div class="jans" id="ans"></div></div>
-          <div class="foot"><span id="dd"></span><span id="idx2"></span></div>
-        </div>
-      </div></div>`,
-      js: `
-let clues = [], categories = [], pos = 0, flipped = false, manual = null, lastSig = '';
-function fitClass(el, base, text) {
-  if (!el) return;
-  const s = String(text || '');
-  el.textContent = s;
-  el.className = base + (s.length > 130 ? ' sm' : s.length > 65 ? ' med' : '');
-}
-function normClue(c, fallbackCat) {
-  if (!c || typeof c !== 'object') return null;
-  const clue = String(c.clue || c.question || '').trim();
-  const answer = String(c.answer || c.response || '').trim();
-  if (!clue) return null;
-  const rawVal = c.value;
-  const val = typeof rawVal === 'string' && rawVal.startsWith('$') ? rawVal : ('$' + (Number(rawVal) || 400));
-  return {
-    category: String(c.category || fallbackCat || 'JEOPARDY!').toUpperCase(),
-    value: val,
-    clue,
-    answer,
-    dailyDouble: Boolean(c.dailyDouble),
-    revealed: typeof c.revealed === 'boolean' ? c.revealed : null,
-  };
-}
-function paint() {
-  if (!clues.length) {
-    setText('cat', 'JEOPARDY!'); setText('val', '$400');
-    fitClass(document.getElementById('clue'), 'jclue', 'Pick a category and dollar amount!');
-    setText('ans', ''); setText('idx', ''); setText('idx2', '');
-    return;
-  }
-  const c = clues[pos % clues.length];
-  const idxText = clues.length > 1 ? ((pos % clues.length) + 1) + ' / ' + clues.length : '';
-  setText('cat', c.category || 'JEOPARDY!');
-  setText('cat2', c.category || 'RESPONSE');
-  setText('val', c.value || '$400');
-  setText('val2', c.value || '$400');
-  fitClass(document.getElementById('clue'), 'jclue', c.clue);
-  fitClass(document.getElementById('ans'), 'jans', manual === false ? '' : c.answer);
-  setText('cats', categories.slice(0, 3).join(' · '));
-  setText('idx', idxText);
-  setText('idx2', idxText);
-  setText('dd', c.dailyDouble ? 'DAILY DOUBLE' : '');
-}
-function render(raw) {
-  applyTheme(raw);
-  const d = (raw && raw.jeopardyBoard) || raw || {};
-  categories = Array.isArray(d.categories) ? d.categories.map(String) : [];
-  const rawList = Array.isArray(d.clues) && d.clues.length
-    ? d.clues
-    : (Array.isArray(raw && raw.clues) && raw.clues.length ? raw.clues : (d.activeClue ? [d.activeClue] : []));
-  const list = rawList.map(c => normClue(c, categories[0])).filter(Boolean);
-  const hold = (raw && raw.waitForGuess === true) || d.waitForGuess === true;
-  const revFlag = hold
-    ? Boolean((raw && raw.revealed === true) || d.revealed === true || list[0]?.revealed === true)
-    : (typeof d.activeClue?.revealed === 'boolean' && list.length === 1 ? d.activeClue.revealed : null);
-  const sig = JSON.stringify({ list, categories });
-  if (sig !== lastSig) {
-    lastSig = sig;
-    clues = list;
-    pos = 0;
-    flipped = revFlag === true;
-    document.getElementById('flip').classList.toggle('flipped', flipped);
-  }
-  manual = revFlag;
-  if (revFlag !== null) {
-    flipped = revFlag;
-    document.getElementById('flip').classList.toggle('flipped', flipped);
-  }
-  paint();
-}
-render(window.HERMES_DATA || {});
-window.addEventListener('hermes:data', e => render(e.detail || {}));
-setInterval(() => {
-  if (manual !== null || !clues.length) return;
-  const fl = document.getElementById('flip');
-  if (!flipped) {
-    if (!clues[pos % clues.length]?.answer) return;
-    flipped = true;
-    fl.classList.add('flipped');
-  } else {
-    flipped = false;
-    fl.classList.remove('flipped');
-    if (clues.length > 1) {
-      setTimeout(() => { if (manual === null && !flipped) { pos = (pos + 1) % clues.length; paint(); } }, 450);
-    }
-  }
-}, 7500);
-`,
+      ...jeopardyCard,
     }),
   ];
 

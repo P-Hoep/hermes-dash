@@ -54,3 +54,22 @@ class MosaicTest(unittest.TestCase):
             slots = [{"scoreRaw": 4 if i < k else 1} for i in range(24)]
             for minimum in range(1, 25):
                 self.assertEqual(router._layout_count_limit(slots, minimum), max(minimum, 24 - 3 * k))
+
+    def test_only_highest_ranked_quiz_is_used(self):
+        ranked = [{"slug": slug} for slug in (
+            "auto-jeopardy-tile", "auto-weather-tile", "jeopardy-trivia-grid",
+            "auto-trivia-tile", "quiz-trivia-show",
+        )]
+        ranked.append({"slug": "flashcard-study-deck"})
+        self.assertEqual(list(router._one_quiz_per_board(ranked)), ranked[:2])
+        self.assertEqual(list(router._one_quiz_per_board(ranked, "quiz and flashcards")), ranked[:2] + ranked[-1:])
+
+    def test_quiz_filler_cannot_echo_the_answer(self):
+        slots = [{"slug": "quiz-trivia-show", "role": "topic"},
+                 {"slug": "auto-photo-tile", "role": "topic"},
+                 {"slug": "ascii-table-tile", "role": "fill", "scoreRaw": 0.4}]
+        result = router._quiz_surround(slots, {"glance-analog": {}})
+        self.assertEqual(result[:2], slots[:2])
+        self.assertEqual(result[2]["slug"], "glance-analog")
+        self.assertEqual(result[2]["role"], "accent")
+        self.assertEqual(router._quiz_surround(slots[::-1], {}), slots[::-1])
