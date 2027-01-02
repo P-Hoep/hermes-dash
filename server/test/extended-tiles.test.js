@@ -248,6 +248,44 @@ describe('15 Extended Library Live Tiles', () => {
     }
   });
 
+  it('scrolls both long comparison and pro/con lists independently with fixed headings', async () => {
+    const map = loadAllArtifacts();
+    const browser = await chromium.launch({ executablePath: CHROME });
+    try {
+      const points = Array(5).fill('A long description of battery life and portability on international flights.');
+      for (const slug of ['comparison-versus-tile', 'pros-cons-matrix-tile']) {
+        const art = map.get(slug);
+        const data = { left: { name: 'Deck', points }, right: { name: 'Switch', points },
+          rows: [{ label: 'Weight', left: '640g', right: '420g' }], pros: points, cons: points };
+        for (const [width, height, ascii] of [[152, 127, true], [310, 260, false], [420, 350, false]]) {
+          const page = await browser.newPage({ viewport: { width, height } });
+          await page.clock.install();
+          await page.setContent(`<style>${art.css}${ascii ? buildAsciiTileOverrideCss(true, 'amber') : ''}</style>${art.html}<script>window.HERMES_DATA=${JSON.stringify(data)};${art.js}</script>`);
+          const lists = page.locator('.scroll-body');
+          const read = () => lists.evaluateAll(nodes => nodes.map(el => ({
+            y: el.scrollTop, h: el.clientHeight, max: el.scrollHeight - el.clientHeight,
+            header: el.previousElementSibling.getBoundingClientRect().top,
+          })));
+          const initial = await read();
+          assert.equal(initial.length, 2);
+          await page.clock.runFor(2600);
+          const after = await read();
+          after.forEach((item, i) => {
+            assert.ok(item.h > 0 && item.y > 0, slug + ' ' + width + ' ' + JSON.stringify(item));
+            assert.equal(item.header, initial[i].header);
+          });
+          await page.evaluate(d => window.dispatchEvent(new CustomEvent('hermes:data', { detail: d })),
+            { ...data, right: { name: 'Switch', points: ['Short'] }, cons: ['Short'] });
+          await page.clock.runFor(1200);
+          const [left, right] = await read();
+          assert.ok(left.y > 0);
+          assert.equal(right.y, 0);
+          await page.close();
+        }
+      }
+    } finally { await browser.close(); }
+  });
+
   it('auto-multi-photo-tile resolves multiple queries with deduplication, strips local paths, and renders grid layout', async () => {
     const queried = [];
     const mockSearch = async (_store, { query }) => {

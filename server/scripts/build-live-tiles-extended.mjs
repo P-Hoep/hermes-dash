@@ -6,6 +6,13 @@
 // Terminal Ambient: live-ascii-clock-tile
 
 export function buildExtendedLibraryTiles(tileArtifact) {
+  // The shared tile scroller measures each list independently. Keep the headers fixed.
+  const columnScrollCss = `
+    .scroll-body { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; overflow-wrap:anywhere; scrollbar-width:none }
+    .scroll-body::-webkit-scrollbar { display:none }
+    .pc-col,.vs-col { min-width:0; min-height:0 }
+    .pc-h,.vs-hdr { flex:none }
+  `;
   return [
     // 1) comparison-versus-tile
     tileArtifact({
@@ -22,14 +29,14 @@ export function buildExtendedLibraryTiles(tileArtifact) {
       },
       bgDark: 'linear-gradient(135deg, #1e3a8a, #0f172a)',
       bgLight: 'linear-gradient(135deg, #2563eb, #1e40af)',
-      extraCss: `.vs-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,2.5vmin,14px);flex:1;min-height:0}.vs-col{background:var(--chip);border-radius:4px;padding:clamp(6px,2.8vmin,14px);display:flex;flex-direction:column;gap:clamp(4px,1.6vmin,8px);min-width:0;overflow:hidden}.vs-hdr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 6px;border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:4px}.vs-name{font-weight:800;font-size:clamp(11px,5.2vmin,19px);line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.vs-badge{font-size:clamp(9px,3.6vmin,12px);font-weight:700;opacity:.82;letter-spacing:.05em;flex-shrink:0}.vs-pt{font-size:clamp(10px,5.0vmin,16px);line-height:1.25;opacity:.92}.vs-row{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:clamp(4px,2vmin,10px) clamp(6px,2.8vmin,12px);background:var(--chip);border-radius:4px;font-size:clamp(10px,5.4vmin,18px);font-weight:600}.vs-row .lbl{font-size:.82em;opacity:.72;text-transform:uppercase;letter-spacing:.06em;text-align:center}.vs-row .r{text-align:right}`,
+      extraCss: `${columnScrollCss}.vs-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,2.5vmin,14px);flex:1;min-height:0}.vs-col{background:var(--chip);border-radius:4px;padding:clamp(6px,2.8vmin,14px);display:flex;flex-direction:column;gap:clamp(4px,1.6vmin,8px);min-width:0;overflow:hidden}.vs-hdr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 6px;border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:4px}.vs-name{font-weight:800;font-size:clamp(11px,5.2vmin,19px);line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.vs-badge{font-size:clamp(9px,3.6vmin,12px);font-weight:700;opacity:.82;letter-spacing:.05em;flex-shrink:0}.vs-pt{font-size:clamp(10px,5.0vmin,16px);line-height:1.25;opacity:.92}.vs-row{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:clamp(4px,2vmin,10px) clamp(6px,2.8vmin,12px);background:var(--chip);border-radius:4px;font-size:clamp(10px,5.4vmin,18px);font-weight:600}.vs-row .lbl{font-size:.82em;opacity:.72;text-transform:uppercase;letter-spacing:.06em;text-align:center}.vs-row .r{text-align:right}`,
       html: `<div class="tile"><div class="flip" id="flip">
         <div class="face">
           <div class="top"><span class="eyebrow" id="ttl">COMPARISON</span><span class="pill">VS</span></div>
           <div class="mid" id="frontMid">
             <div class="vs-grid">
-              <div class="vs-col"><div class="vs-hdr"><span class="vs-name" id="ln"></span><span class="vs-badge" id="lb"></span></div><div id="lp"></div></div>
-              <div class="vs-col"><div class="vs-hdr"><span class="vs-name" id="rn"></span><span class="vs-badge" id="rb"></span></div><div id="rp"></div></div>
+              <div class="vs-col"><div class="vs-hdr"><span class="vs-name" id="ln"></span><span class="vs-badge" id="lb"></span></div><div class="scroll-body" id="lp"></div></div>
+              <div class="vs-col"><div class="vs-hdr"><span class="vs-name" id="rn"></span><span class="vs-badge" id="rb"></span></div><div class="scroll-body" id="rp"></div></div>
             </div>
           </div>
           <div class="foot"><span id="vd"></span><span id="ft"></span></div>
@@ -80,7 +87,22 @@ function render(raw) {
 }
 render(window.HERMES_DATA || {});
 window.addEventListener('hermes:data', e => render(e.detail || {}));
-setInterval(() => { if (hasBack) document.getElementById('flip').classList.toggle('flipped'); }, 8000);
+// Allow a full scroll cycle on long lists, including the pauses at each end.
+let flipTimer;
+function scheduleFlip() {
+  clearTimeout(flipTimer);
+  const flip = document.getElementById('flip');
+  if (!hasBack) { flip.classList.remove('flipped'); return; }
+  const face = flip.querySelector(flip.classList.contains('flipped') ? '.back' : '.face:not(.back)');
+  const overflow = Math.max(0, ...Array.from(face.querySelectorAll('.scroll-body,.mid'), el => el.scrollHeight - el.clientHeight));
+  flipTimer = setTimeout(() => {
+    flip.classList.toggle('flipped');
+    scheduleFlip();
+  }, Math.max(8000, 3000 + 2 * overflow * 45 / 1.1));
+}
+window.addEventListener('resize', scheduleFlip);
+window.addEventListener('hermes:data', scheduleFlip);
+scheduleFlip();
 `,
     }),
 
@@ -220,13 +242,13 @@ window.addEventListener('hermes:data', e => render(e.detail || {}));
       },
       bgDark: 'linear-gradient(135deg, #111827, #0f172a)',
       bgLight: 'linear-gradient(135deg, #1e293b, #0f172a)',
-      extraCss: `.pc-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,2.5vmin,14px);flex:1;min-height:0}.pc-col{background:var(--chip);border-radius:4px;padding:clamp(6px,2.6vmin,14px);display:flex;flex-direction:column;gap:clamp(4px,1.6vmin,8px);border-top:3px solid #10b981;overflow:hidden}.pc-col.cons{border-top-color:#f43f5e}.pc-h{font-size:clamp(9px,5vmin,15px);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6ee7b7}.pc-col.cons .pc-h{color:#fda4af}.pc-it{font-size:clamp(10px,5.3vmin,17px);line-height:1.25}`,
+      extraCss: `${columnScrollCss}.pc-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,2.5vmin,14px);flex:1;min-height:0}.pc-col{background:var(--chip);border-radius:4px;padding:clamp(6px,2.6vmin,14px);display:flex;flex-direction:column;gap:clamp(4px,1.6vmin,8px);border-top:3px solid #10b981;overflow:hidden}.pc-col.cons{border-top-color:#f43f5e}.pc-h{font-size:clamp(9px,5vmin,15px);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6ee7b7}.pc-col.cons .pc-h{color:#fda4af}.pc-it{font-size:clamp(10px,5.3vmin,17px);line-height:1.25}`,
       html: `<div class="tile"><div class="face">
         <div class="top"><span class="eyebrow" id="ttl">PROS &amp; CONS</span><span class="pill" id="cnt"></span></div>
         <div class="mid">
           <div class="pc-grid">
-            <div class="pc-col pros"><div class="pc-h">+ PROS</div><div id="pl"></div></div>
-            <div class="pc-col cons"><div class="pc-h">− CONS</div><div id="cl"></div></div>
+            <div class="pc-col pros"><div class="pc-h">+ PROS</div><div class="scroll-body" id="pl"></div></div>
+            <div class="pc-col cons"><div class="pc-h">− CONS</div><div class="scroll-body" id="cl"></div></div>
           </div>
         </div>
         <div class="foot"><span id="vd"></span></div>
