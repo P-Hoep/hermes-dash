@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { loadingCopy } from '../src/loading-labels.js';
-import { resolveExtendedAutoTiles } from '../src/resolvers-extended.js';
+import { resolveExtendedAutoTiles, fetchMultiPhotos } from '../src/resolvers-extended.js';
 import { buildAsciiTileOverrideCss } from '../public/app/asciifin-ui.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -28,6 +28,7 @@ const NEW_SLUGS = [
   'mcp-jackett-search-tile',
   'mcp-docker-logs-tile',
   'live-ascii-clock-tile',
+  'auto-multi-photo-tile',
 ];
 
 const TEST_IMG =
@@ -183,6 +184,16 @@ const SAMPLE_PAYLOADS = {
     timezone: 'America/Chicago',
     label: 'SYS // CLOCK',
   },
+  'auto-multi-photo-tile': {
+    title: 'MINNEAPOLIS HIGHLIGHTS',
+    layout: 'carousel',
+    intervalSec: 6,
+    items: [
+      { query: 'Stone Arch Bridge', title: 'Stone Arch Bridge', text: '1883 granite viaduct over the Mississippi River.', imageUrl: TEST_IMG },
+      { query: 'Minnehaha Falls', title: 'Minnehaha Falls', text: '53-foot urban waterfall in Minnehaha Park.', imageUrl: TEST_IMG },
+      { query: 'Lake of the Isles', title: 'Chain of Lakes', text: '22 miles of connected shoreline trails.', imageUrl: TEST_IMG },
+    ],
+  },
 };
 
 describe('15 Extended Library Live Tiles', () => {
@@ -232,6 +243,51 @@ describe('15 Extended Library Live Tiles', () => {
         }
       }
       assert.equal(errors.length, 0, `Tile JS errors: ${errors.join('; ')}`);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('auto-multi-photo-tile resolves multiple queries with deduplication, strips local paths, and renders grid layout', async () => {
+    const queried = [];
+    const mockSearch = async (_store, { query }) => {
+      queried.push(query);
+      if (/bridge/i.test(query)) {
+        return { items: [{ url: '/assets/shared.jpg', cachedLocally: true }, { url: '/assets/bridge2.jpg', cachedLocally: true }] };
+      }
+      return { items: [{ url: '/assets/shared.jpg', cachedLocally: true }, { url: '/assets/falls.jpg', cachedLocally: true }] };
+    };
+    const res = await fetchMultiPhotos(null, mockSearch, {
+      items: [
+        { query: 'Stone Arch Bridge unique1', title: 'Bridge', text: 'Granite arch', imageUrl: '/opt/data/bad.jpg' },
+        { query: 'Minnehaha Falls unique2', title: 'Falls', caption: 'Urban waterfall' },
+      ],
+    });
+    assert.equal(res.items.length, 2);
+    assert.equal(res.items[0].imageUrl, '/assets/shared.jpg');
+    assert.equal(res.items[1].imageUrl, '/assets/falls.jpg', 'Should deduplicate overlapping photo URLs across items');
+    assert.equal(res.items[0].text, 'Granite arch');
+    assert.equal(res.items[1].text, 'Urban waterfall');
+    assert.equal(queried.length, 2);
+
+    // Verify grid layout renders all cells & captions cleanly in Chromium
+    const map = loadAllArtifacts();
+    const art = map.get('auto-multi-photo-tile');
+    const browser = await chromium.launch({ executablePath: CHROME });
+    try {
+      const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
+      const payload = { ...SAMPLE_PAYLOADS['auto-multi-photo-tile'], layout: 'grid' };
+      const html = `<!doctype html><html><head><meta charset="utf-8"><style>${art.css}</style></head><body>${art.html}<script>window.HERMES_DATA=${JSON.stringify(payload)};${art.js}</script></body></html>`;
+      await page.setContent(html);
+      await page.waitForTimeout(80);
+      const gridCheck = await page.evaluate(() => ({
+        cells: document.querySelectorAll('.mp-cell').length,
+        imgs: [...document.querySelectorAll('.mp-cell img')].filter((m) => m.complete && m.naturalWidth > 0).length,
+        txt: document.body.innerText,
+      }));
+      assert.equal(gridCheck.cells, 3);
+      assert.equal(gridCheck.imgs, 3);
+      assert.ok(gridCheck.txt.includes('Stone Arch Bridge') && gridCheck.txt.includes('Minnehaha Falls'));
     } finally {
       await browser.close();
     }

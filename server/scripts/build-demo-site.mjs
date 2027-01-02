@@ -1188,6 +1188,7 @@ fs.writeFileSync(path.join(DEMO_DIR, 'agents.html'), agentsHtml, 'utf8');
 
 // 4b) Build searchable tile showcase & screenshot gallery page
 const SHOT_CAPTIONS = {
+  'multi-photo-showcase.jpg': ['Auto Multi-Photo Storyboard & 2×2 Captioned Collage', 'Queries the photo API with multiple distinct search terms and pairs each photo with its own title & caption in carousel or grid mode.'],
   'extended-live-data.jpg': ['Zero-Key Live APIs & Homelab MCP (6×4)', 'Live captures of Art Museum, OpenSky Flight Radar, Open-Meteo AQI, Country Snapshot, GitHub Repo, Hacker News, Docker Logs MCP, and Jackett Search MCP.'],
   'extended-structured-tools.jpg': ['Comparisons, Timelines, Pros/Cons, Checklists & Terminal Tools', 'Side-by-side comparison, milestone timeline, pros & cons matrix, checklist itinerary, monospace ASCII table, live ASCII clock, JokeAPI, and Jackett indexers.'],
   'extended-crt-amber.jpg': ['New Library Tiles in AsciiFin Amber CRT Mode', 'Client-side AsciiFin Amber CRT theme automatically styling all new decision, timeline, checklist, table, ASCII clock, joke, and Jackett tiles.'],

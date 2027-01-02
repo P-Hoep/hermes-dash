@@ -49,7 +49,7 @@
     <header class="bar">
       <div>
         <div style="font-weight:800;font-size:17px;">HERMES DISPLAY</div>
-        <div style="color:#94a3b8;font-size:13px;">Windows Live Tiles for AI Agents · 110 tiles · 11 auto-cycling demo boards</div>
+        <div style="color:#94a3b8;font-size:13px;">Windows Live Tiles for AI Agents · 111 tiles · 11 auto-cycling demo boards</div>
       </div>
       <nav class="links">
         <a class="btn" href="/">← Interactive Demo</a>
@@ -70,6 +70,7 @@
 <figure class="shot"><a href="/screenshots/glance-charts.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/glance-charts.jpg" alt="Glance Utilities &amp; Charts"></a><figcaption><strong>Glance Utilities &amp; Charts</strong><span>Analog/world clocks, calendar, week progress, plus line, bar, donut, and area charts.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/homelab-mcp.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/homelab-mcp.jpg" alt="Live Homelab MCP Board"></a><figcaption><strong>Live Homelab MCP Board</strong><span>Beszel CPU/RAM, Home Assistant smart plugs, Docker fleet, router status, and Firecrawl summary.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/mosaic-pixel.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/mosaic-pixel.jpg" alt="mosaic pixel"></a><figcaption><strong>mosaic pixel</strong></figcaption></figure>
+<figure class="shot"><a href="/screenshots/multi-photo-showcase.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/multi-photo-showcase.jpg" alt="Auto Multi-Photo Storyboard &amp; 2×2 Captioned Collage"></a><figcaption><strong>Auto Multi-Photo Storyboard &amp; 2×2 Captioned Collage</strong><span>Queries the photo API with multiple distinct search terms and pairs each photo with its own title &amp; caption in carousel or grid mode.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/new-years-6x4.png" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/new-years-6x4.png" alt="New Year's Eve Cocktail, Recipe &amp; Timers"></a><figcaption><strong>New Year's Eve Cocktail, Recipe &amp; Timers</strong><span>Live TV capture composed by Hermes Agent.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/octopus-joke-6x4.png" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/octopus-joke-6x4.png" alt="Octopus, YouTube, Jeopardy! &amp; Jokes"></a><figcaption><strong>Octopus, YouTube, Jeopardy! &amp; Jokes</strong><span>Live TV capture composed by Hermes Agent.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/pixel-canvas-showcase.png" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/pixel-canvas-showcase.png" alt="Custom Pixel Art Canvas"></a><figcaption><strong>Custom Pixel Art Canvas</strong><span>live-pixel-canvas showcase.</span></figcaption></figure>
@@ -138,8 +139,8 @@
     </section>
     <h2>Tile Catalog</h2>
     <div class="toolbar">
-      <input id="tile-search" type="search" placeholder="Search 110 tiles by name, slug, tag, or description…" />
-      <span id="tile-count">110 tiles</span>
+      <input id="tile-search" type="search" placeholder="Search 111 tiles by name, slug, tag, or description…" />
+      <span id="tile-count">111 tiles</span>
     </div>
     <section class="catalog" id="tile-catalog">
 <article class="tile-card" data-search="chart-area area chart volume, usage or activity over time with a filled baseline. pass title, labels and numeric values (2–12 points), optional unit. use sourced data. live-tile chart area data graph statistics">
@@ -273,6 +274,12 @@
     <h3>Auto Meal &amp; Dinner Recipe Live Tile</h3>
     <p>Zero-effort TheMealDB Live Tile! Pass `{ query: "Pad Thai" }` or `{}` for dinner inspiration — full-bleed dish photo on front, flips to ingredients &amp; steps!</p>
     <div class="tile-tags"><span>live-tile</span><span>auto</span><span>meal</span><span>food</span><span>dinner</span><span>recipe</span></div>
+  </article>
+<article class="tile-card" data-search="auto-multi-photo-tile auto multi-photo storyboard &amp; captioned gallery live tile multi-query photo gallery &amp; storyboard live tile! queries the photo api with multiple distinct search terms and pairs each photo with its own accompanying title &amp; caption text. supports `layout: &quot;carousel&quot;` (full-bleed ken burns storyboard with progress pips) or `layout: &quot;grid&quot;` (simultaneous captioned photo collage). pass `{ title?, layout?: &quot;carousel&quot;|&quot;grid&quot;, intervalsec?: 7, items: [{ query: &quot;2-5 search words&quot;, title: &quot;...&quot;, text: &quot;accompanying description...&quot; }, ...] }` (2 to 6 items). live-tile auto photo multi-photo gallery storyboard collage visuals slides">
+    <div class="tile-top"><span class="tile-slug">auto-multi-photo-tile</span><span class="tile-kind">html</span></div>
+    <h3>Auto Multi-Photo Storyboard &amp; Captioned Gallery Live Tile</h3>
+    <p>Multi-query photo gallery &amp; storyboard Live Tile! Queries the photo API with multiple distinct search terms and pairs each photo with its own accompanying title &amp; caption text. Supports `layout: "carousel"` (full-bleed Ken Burns storyboard with progress pips) or `layout: "grid"` (simultaneous captioned photo collage). Pass `{ title?, layout?: "carousel"|"grid", intervalSec?: 7, items: [{ query: "2-5 search words", title: "...", text: "Accompanying description..." }, ...] }` (2 to 6 items).</p>
+    <div class="tile-tags"><span>live-tile</span><span>auto</span><span>photo</span><span>multi-photo</span><span>gallery</span><span>storyboard</span><span>collage</span><span>visuals</span></div>
   </article>
 <article class="tile-card" data-search="auto-nasa-tile auto nasa space &amp; astronomy live tile zero-effort nasa api live tile! pass `{ mode: &quot;apod&quot; }` (astronomy picture of the day — default, optional `date: &quot;yyyy-mm-dd&quot;`), `{ mode: &quot;mars&quot; }` (latest curiosity mars rover photo), or `{ mode: &quot;neo&quot; }` (near-earth asteroids passing today) — full-bleed space photo on front, auto-scrolling nasa explanation on 3d flip back! live-tile auto nasa space astronomy apod mars science">
     <div class="tile-top"><span class="tile-slug">auto-nasa-tile</span><span class="tile-kind">html</span></div>

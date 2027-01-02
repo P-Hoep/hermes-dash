@@ -490,8 +490,90 @@ export async function fetchGitHubRepo(opts = {}) {
   };
 }
 
+export async function fetchMultiPhotos(store, searchAndCacheMedia, opts = {}) {
+  const rawList = Array.isArray(opts.items)
+    ? opts.items
+    : Array.isArray(opts.slides)
+      ? opts.slides
+      : Array.isArray(opts.queries)
+        ? opts.queries
+        : [];
+  if (!rawList.length || typeof searchAndCacheMedia !== 'function') return null;
+
+  const validUrlRe = /^(?:\/assets\/|https?:\/\/|data:image\/|blob:)/i;
+  const normalized = rawList.slice(0, 6).map((entry, idx) => {
+    if (typeof entry === 'string') {
+      const q = entry.trim();
+      return { query: q, title: q, text: '', imageUrl: '' };
+    }
+    const obj = entry && typeof entry === 'object' ? entry : {};
+    const q = String(obj.query || obj.search || obj.topic || obj.subject || obj.title || '').trim();
+    const rawImg = String(obj.imageUrl || obj.url || obj.photoUrl || '').trim();
+    return {
+      query: q,
+      title: String(obj.title || obj.label || obj.heading || q || `Photo ${idx + 1}`).trim(),
+      text: String(obj.text || obj.caption || obj.description || obj.subtitle || obj.note || '').trim(),
+      imageUrl: validUrlRe.test(rawImg) ? rawImg : '',
+    };
+  }).filter((it) => it.query || it.imageUrl);
+
+  if (!normalized.length) return null;
+
+  // Fetch all photo queries concurrently through the shared TTL photo cache
+  const searchResults = await Promise.all(
+    normalized.map(async (it) => {
+      if (it.imageUrl) return [{ url: it.imageUrl, title: it.title }];
+      let found = await apiCache.wrap('photo', it.query, CACHE_TTL.MEDIA_SEARCH, () =>
+        searchAndCacheMedia(store, { query: it.query, kind: 'photo', limit: 4, cacheCount: 2 })
+      );
+      if (!found?.items?.length) {
+        const shortQ = it.query.replace(/[^\w\s-]/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
+        if (shortQ && shortQ.toLowerCase() !== it.query.toLowerCase()) {
+          found = await apiCache.wrap('photo', shortQ, CACHE_TTL.MEDIA_SEARCH, () =>
+            searchAndCacheMedia(store, { query: shortQ, kind: 'photo', limit: 4, cacheCount: 2 })
+          );
+        }
+      }
+      const hits = found?.items || [];
+      const local = hits.filter((h) => h.cachedLocally && validUrlRe.test(h.url || ''));
+      return local.length ? local : hits.filter((h) => validUrlRe.test(h.url || ''));
+    })
+  );
+
+  // Deduplicate image URLs across items so related queries don't repeat the same photo
+  const usedUrls = new Set();
+  const resolvedItems = normalized.map((it, i) => {
+    const candidates = searchResults[i] || [];
+    const pick = candidates.find((c) => !usedUrls.has(c.url)) || candidates[0];
+    if (pick?.url) usedUrls.add(pick.url);
+    return {
+      query: it.query,
+      title: it.title,
+      text: it.text,
+      imageUrl: pick?.url || it.imageUrl || '',
+    };
+  }).filter((it) => it.imageUrl || it.text);
+
+  if (!resolvedItems.length) return null;
+  return {
+    items: resolvedItems,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export async function resolveExtendedAutoTiles(store, helpers, slug, out) {
-  const { cacheRemoteImage, geocodeAddress } = helpers;
+  const { cacheRemoteImage, geocodeAddress, searchAndCacheMedia } = helpers;
+
+  if (slug === 'auto-multi-photo-tile') {
+    const list = Array.isArray(out.items) ? out.items : (Array.isArray(out.slides) ? out.slides : (Array.isArray(out.queries) ? out.queries : []));
+    const validUrlRe = /^(?:\/assets\/|https?:\/\/|data:image\/|blob:)/i;
+    const allHaveImages = list.length > 0 && list.every((it) => it && typeof it === 'object' && validUrlRe.test(String(it.imageUrl || it.url || '')));
+    if (list.length > 0 && !allHaveImages) {
+      const mp = await fetchMultiPhotos(store, searchAndCacheMedia, out);
+      if (mp) Object.assign(out, mp);
+    }
+    return true;
+  }
 
   if (slug === 'auto-joke-tile') {
     const isCliche = typeof out.setup === 'string' && /prefer dark mode/i.test(out.setup);

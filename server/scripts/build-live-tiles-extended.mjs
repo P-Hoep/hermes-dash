@@ -870,5 +870,167 @@ window.addEventListener('hermes:data', e => render(e.detail || {}));
 setInterval(tick, 1000);
 `,
     }),
+
+    // 14) auto-multi-photo-tile
+    tileArtifact({
+      slug: 'auto-multi-photo-tile',
+      name: 'Auto Multi-Photo Storyboard & Captioned Gallery Live Tile',
+      description: 'Multi-query photo gallery & storyboard Live Tile! Queries the photo API with multiple distinct search terms and pairs each photo with its own accompanying title & caption text. Supports `layout: "carousel"` (full-bleed Ken Burns storyboard with progress pips) or `layout: "grid"` (simultaneous captioned photo collage). Pass `{ title?, layout?: "carousel"|"grid", intervalSec?: 7, items: [{ query: "2-5 search words", title: "...", text: "Accompanying description..." }, ...] }` (2 to 6 items).',
+      tags: ['auto', 'photo', 'multi-photo', 'gallery', 'storyboard', 'collage', 'visuals', 'slides'],
+      dataKeys: ['title', 'layout', 'intervalSec', 'items'],
+      defaultData: {
+        title: 'PHOTO STORY',
+        layout: 'carousel',
+        intervalSec: 7,
+      },
+      bgDark: '#060a14',
+      bgLight: '#0f172a',
+      extraCss: `.mp-root{position:relative;width:100%;height:100%;overflow:hidden;background:#060a14}
+.mp-slide{position:absolute;inset:0;opacity:0;transition:opacity .7s ease;pointer-events:none}
+.mp-slide.active{opacity:1;pointer-events:auto}
+.mp-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.03);transition:transform 8s ease-out}
+.mp-slide.active .mp-img{transform:scale(1.11)}
+.mp-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,8,18,.68) 0%,rgba(4,8,18,.08) 32%,rgba(4,8,18,.18) 54%,rgba(4,8,18,.90) 100%)}
+.mp-top{position:absolute;top:0;left:0;right:0;z-index:3;padding:clamp(7px,2.8vmin,14px) clamp(9px,3.6vmin,16px) 0;display:flex;flex-direction:column;gap:6px}
+.mp-pips{display:flex;gap:4px;width:100%}
+.mp-pip{flex:1;height:3px;background:rgba(255,255,255,.28);overflow:hidden}
+.mp-pip.done{background:#fff}
+.mp-pip.active{background:rgba(255,255,255,.45)}
+.mp-pip.active>i{display:block;height:100%;background:#38bdf8;width:100%;animation:mpFill var(--mp-dur,7s) linear infinite}
+@keyframes mpFill{from{transform:scaleX(0);transform-origin:left}to{transform:scaleX(1);transform-origin:left}}
+.mp-bar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mp-cap{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:clamp(9px,3.6vmin,18px);display:flex;flex-direction:column;gap:clamp(2px,1vmin,6px)}
+.mp-cttl{font-weight:800;font-size:clamp(13px,6.8vmin,28px);line-height:1.12;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.75);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mp-ctxt{font-size:clamp(10px,4.4vmin,17px);line-height:1.28;color:rgba(241,245,249,.92);text-shadow:0 1px 6px rgba(0,0,0,.85);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mp-grid-wrap{display:flex;flex-direction:column;width:100%;height:100%;background:#060a14}
+.mp-grid-hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:clamp(5px,2vmin,10px) clamp(8px,3vmin,14px);background:rgba(15,23,42,.92);border-bottom:1px solid rgba(255,255,255,.12);flex-shrink:0}
+.mp-grid{display:grid;flex:1;min-height:0;gap:3px;padding:3px}
+.mp-cell{position:relative;overflow:hidden;background:#0f172a;min-height:0;min-width:0}
+.mp-cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mp-cell-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,8,18,.04) 28%,rgba(4,8,18,.88) 100%)}
+.mp-cell-cap{position:absolute;left:0;right:0;bottom:0;padding:clamp(5px,2.2vmin,10px);z-index:2;display:flex;flex-direction:column;gap:2px}
+.mp-cell-ttl{font-weight:800;font-size:clamp(10px,4.2vmin,16px);line-height:1.15;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-cell-txt{font-size:clamp(9px,3.2vmin,12.5px);line-height:1.22;color:rgba(241,245,249,.9);text-shadow:0 1px 4px rgba(0,0,0,.9);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}`,
+      html: `<div class="mp-root" id="root"></div>`,
+      js: `
+let slides = [], pos = 0, timer = null, lastSig = '', mode = 'carousel', intervalMs = 7000, deckTitle = '';
+function okUrl(u) { return typeof u === 'string' && /^(?:\\/assets\\/|https?:\\/\\/|data:image\\/|blob:)/i.test(u.trim()); }
+function normItems(d) {
+  const raw = Array.isArray(d.items) ? d.items : (Array.isArray(d.slides) ? d.slides : (Array.isArray(d.photos) ? d.photos : []));
+  return raw.slice(0, 6).map((it, i) => {
+    if (typeof it === 'string') return { imageUrl: okUrl(it) ? it : '', title: 'Photo ' + (i + 1), text: '' };
+    const u = it.imageUrl || it.url || it.photoUrl || '';
+    return {
+      imageUrl: okUrl(u) ? u.trim() : '',
+      title: String(it.title || it.label || it.heading || it.query || ('Stop ' + (i + 1))).trim(),
+      text: String(it.text || it.caption || it.description || it.subtitle || it.note || '').trim(),
+    };
+  }).filter(x => x.imageUrl || x.title || x.text);
+}
+function paintGrid(root) {
+  root.innerHTML = '';
+  const wrap = document.createElement('div'); wrap.className = 'mp-grid-wrap';
+  if (deckTitle) {
+    const hdr = document.createElement('div'); hdr.className = 'mp-grid-hdr';
+    const e = document.createElement('span'); e.className = 'eyebrow'; e.textContent = deckTitle;
+    const p = document.createElement('span'); p.className = 'pill'; p.textContent = slides.length + ' PHOTOS';
+    hdr.append(e, p); wrap.appendChild(hdr);
+  }
+  const grid = document.createElement('div'); grid.className = 'mp-grid';
+  const n = slides.length;
+  const cols = n <= 1 ? 1 : (n === 2 ? 2 : (n === 3 ? 3 : (n === 4 ? 2 : 3)));
+  const rows = Math.ceil(n / cols);
+  grid.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
+  grid.style.gridTemplateRows = 'repeat(' + rows + ', 1fr)';
+  slides.forEach((s) => {
+    const cell = document.createElement('div'); cell.className = 'mp-cell';
+    if (s.imageUrl) {
+      const img = document.createElement('img'); img.src = s.imageUrl; img.alt = s.title;
+      cell.appendChild(img);
+    }
+    const scrim = document.createElement('div'); scrim.className = 'mp-cell-scrim';
+    const cap = document.createElement('div'); cap.className = 'mp-cell-cap';
+    const t = document.createElement('div'); t.className = 'mp-cell-ttl'; t.textContent = s.title;
+    cap.appendChild(t);
+    if (s.text) {
+      const tx = document.createElement('div'); tx.className = 'mp-cell-txt'; tx.textContent = s.text;
+      cap.appendChild(tx);
+    }
+    cell.append(scrim, cap); grid.appendChild(cell);
+  });
+  wrap.appendChild(grid); root.appendChild(wrap);
+}
+function paintCarousel(root) {
+  root.innerHTML = '';
+  root.style.setProperty('--mp-dur', (intervalMs / 1000) + 's');
+  const top = document.createElement('div'); top.className = 'mp-top';
+  if (slides.length > 1) {
+    const pips = document.createElement('div'); pips.className = 'mp-pips'; pips.id = 'mp-pips';
+    slides.forEach((_, i) => {
+      const pip = document.createElement('div'); pip.className = 'mp-pip' + (i === 0 ? ' active' : '');
+      const bar = document.createElement('i'); pip.appendChild(bar); pips.appendChild(pip);
+    });
+    top.appendChild(pips);
+  }
+  const bar = document.createElement('div'); bar.className = 'mp-bar';
+  const ey = document.createElement('span'); ey.className = 'eyebrow'; ey.textContent = deckTitle || 'PHOTO STORY';
+  const cnt = document.createElement('span'); cnt.className = 'pill'; cnt.id = 'mp-cnt'; cnt.textContent = '1 / ' + slides.length;
+  bar.append(ey, cnt); top.appendChild(bar); root.appendChild(top);
+
+  slides.forEach((s, i) => {
+    const sl = document.createElement('div'); sl.className = 'mp-slide' + (i === 0 ? ' active' : ''); sl.dataset.idx = String(i);
+    if (s.imageUrl) {
+      const img = document.createElement('img'); img.className = 'mp-img'; img.src = s.imageUrl; img.alt = s.title;
+      sl.appendChild(img);
+    }
+    const scrim = document.createElement('div'); scrim.className = 'mp-scrim';
+    const cap = document.createElement('div'); cap.className = 'mp-cap';
+    const t = document.createElement('div'); t.className = 'mp-cttl'; t.textContent = s.title;
+    cap.appendChild(t);
+    if (s.text) {
+      const tx = document.createElement('div'); tx.className = 'mp-ctxt'; tx.textContent = s.text;
+      cap.appendChild(tx);
+    }
+    sl.append(scrim, cap); root.appendChild(sl);
+  });
+}
+function showSlide(idx) {
+  pos = ((idx % slides.length) + slides.length) % slides.length;
+  document.querySelectorAll('.mp-slide').forEach((el, i) => el.classList.toggle('active', i === pos));
+  document.querySelectorAll('#mp-pips .mp-pip').forEach((el, i) => {
+    el.classList.remove('active', 'done');
+    if (i < pos) el.classList.add('done');
+    else if (i === pos) { void el.offsetWidth; el.classList.add('active'); }
+  });
+  const cnt = document.getElementById('mp-cnt');
+  if (cnt) cnt.textContent = (pos + 1) + ' / ' + slides.length;
+}
+function render(raw) {
+  applyTheme(raw);
+  const d = raw || {};
+  const next = normItems(d);
+  const nextMode = String(d.layout || 'carousel').toLowerCase() === 'grid' || String(d.layout || '').toLowerCase() === 'collage' ? 'grid' : 'carousel';
+  const nextInt = Math.max(3, Math.min(30, Number(d.intervalSec) || 7)) * 1000;
+  const nextTitle = String(d.title || '').trim();
+  const sig = JSON.stringify({ next, nextMode, nextInt, nextTitle });
+  if (sig === lastSig) return;
+  lastSig = sig;
+  slides = next; mode = nextMode; intervalMs = nextInt; deckTitle = nextTitle; pos = 0;
+  if (timer) { clearInterval(timer); timer = null; }
+  const root = document.getElementById('root');
+  if (!slides.length) { root.innerHTML = ''; return; }
+  if (mode === 'grid') {
+    paintGrid(root);
+  } else {
+    paintCarousel(root);
+    if (slides.length > 1) {
+      timer = setInterval(() => showSlide(pos + 1), intervalMs);
+    }
+  }
+}
+render(window.HERMES_DATA || {});
+window.addEventListener('hermes:data', e => render(e.detail || {}));
+`,
+    }),
   ];
 }

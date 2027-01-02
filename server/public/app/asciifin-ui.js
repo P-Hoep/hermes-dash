@@ -228,11 +228,24 @@ button, input, select, textarea, code, pre {
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
-.row, .sc-row, .card, .item, .vs-col, .vs-row, .tl-item, .ck-row, .pc-col, .aqi-stat, .gh-st {
+.row, .sc-row, .card, .item, .vs-col, .vs-row, .tl-item, .ck-row, .pc-col, .aqi-stat, .gh-st, .mp-grid-hdr {
   border-radius: 2px !important;
   background: ${p.surface} !important;
   border: 1px solid ${p.border} !important;
   color: ${p.text} !important;
+}
+.mp-cell {
+  border: 1px solid ${p.border} !important;
+  background: ${p.bg} !important;
+}
+.mp-cttl, .mp-cell-ttl {
+  color: ${p.primary} !important;
+}
+.mp-ctxt, .mp-cell-txt {
+  color: ${p.text} !important;
+}
+.mp-pip.done, .mp-pip.active > i {
+  background: ${p.primary} !important;
 }
 .pc-col.pros { border-top: 2px solid ${p.primary} !important; }
 .pc-col.cons { border-top: 2px solid ${p.danger} !important; }
