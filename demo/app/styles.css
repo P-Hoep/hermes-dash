@@ -1837,3 +1837,25 @@ html.ascii-ui .hd-ascii-panel {
 .hd-ascii-subrow.is-dimmed {
   opacity: 0.52;
 }
+.hd-ascii-sublabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(248, 250, 252, 0.72);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+html.ascii-ui .hd-ascii-sublabel {
+  color: var(--ascii-dim);
+}
+.hd-ascii-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.hd-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
+}

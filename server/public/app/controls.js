@@ -81,6 +81,9 @@ export function applyLocalVisualFilters(prefs, globalTheme = null) {
   if (asciiBtn) {
     asciiBtn.classList.toggle('is-active', asciiState.enabled);
     asciiBtn.setAttribute('aria-pressed', String(asciiState.enabled));
+    asciiBtn.title = asciiState.enabled
+      ? `AsciiFin CRT UI: ${asciiState.palette.label} (T to toggle, C to cycle color profile)`
+      : 'Toggle AsciiFin Terminal UI (T)';
   }
   return effectiveFilter;
 }
@@ -1186,6 +1189,14 @@ export function initDisplayControls({
     if (e.key.toLowerCase() === 't' && !isAnyModalOpen()) {
       e.preventDefault();
       updateLocalPrefs({ asciiUi: !localPrefs.asciiUi });
+      return;
+    }
+
+    if (e.key.toLowerCase() === 'c' && !isAnyModalOpen() && localPrefs.asciiUi) {
+      e.preventDefault();
+      const idx = VALID_ASCII_THEMES.indexOf(localPrefs.asciiTheme || 'phosphor');
+      const nextTheme = VALID_ASCII_THEMES[(idx + 1) % VALID_ASCII_THEMES.length];
+      updateLocalPrefs({ asciiTheme: nextTheme });
       return;
     }
 

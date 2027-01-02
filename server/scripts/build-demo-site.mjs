@@ -916,14 +916,27 @@ const THEME_LABELS = {
   'theme-high-contrast.jpg': 'High Contrast',
   'theme-phosphor-green.jpg': 'Phosphor Green',
 };
+const ASCII_LABELS = {
+  'asciifin-phosphor.jpg': ['Phosphor Green', 'Default AsciiFin CRT console (#00FF66 green, #00E5FF cyan, #FFB000 amber)'],
+  'asciifin-matrix.jpg': ['Matrix Green', 'Classic deep-green phosphor terminal (#00FF41 / #7DFF9B)'],
+  'asciifin-amber.jpg': ['Amber CRT', 'Vintage warm amber terminal (#FFB000 / #FFD670)'],
+  'asciifin-cyan.jpg': ['Cyber Cyan', 'Electric cyan & magenta terminal (#00F0FF / #FF4FD8)'],
+  'asciifin-mono.jpg': ['Monochrome CRT', 'Crisp white-on-black terminal (#F2F2F2 / #C0C0C0)'],
+  'asciifin-settings.jpg': ['This Device Settings', 'Client-side toggle, 5 color profiles & CRT scanline switch'],
+};
 const escAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const boardFiles = screenshotFiles.filter((f) => !f.startsWith('effect-') && !f.startsWith('theme-'));
+const boardFiles = screenshotFiles.filter((f) => !f.startsWith('effect-') && !f.startsWith('theme-') && !f.startsWith('asciifin-'));
+const asciiFiles = screenshotFiles.filter((f) => f.startsWith('asciifin-'));
 const effectFiles = screenshotFiles.filter((f) => f.startsWith('effect-'));
 const themeFiles = screenshotFiles.filter((f) => f.startsWith('theme-'));
 const shotCard = (file, title, description = '', small = false) =>
   `<figure class="shot"><a href="/screenshots/${encodeURIComponent(file)}" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/${encodeURIComponent(file)}" alt="${escAttr(title)}"></a><figcaption><strong>${escHtml(title)}</strong>${description ? `<span>${escHtml(description)}</span>` : ''}</figcaption></figure>`;
 const shotCards = boardFiles.map((file) => {
   const meta = SHOT_CAPTIONS[file] || [file.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), ''];
+  return shotCard(file, meta[0], meta[1]);
+}).join('\n');
+const asciiCards = asciiFiles.map((file) => {
+  const meta = ASCII_LABELS[file] || [file.replace(/^asciifin-|\.jpg$/g, '').replace(/[-_]+/g, ' '), 'Client-side AsciiFin CRT terminal profile'];
   return shotCard(file, meta[0], meta[1]);
 }).join('\n');
 const effectCards = effectFiles.map((file) =>
@@ -1009,6 +1022,11 @@ const galleryHtml = `<!doctype html>
     <h2>Live Boards</h2>
     <section class="shots">
 ${shotCards}
+    </section>
+    <h2>AsciiFin CRT Terminal UI (Client-Side Profiles)</h2>
+    <p class="lead">Per-device CRT terminal mode toggled via <strong>Settings → This Device</strong>, the <code>&gt;_</code> status-pill button, or hotkey <code>T</code> (press <code>C</code> to cycle profiles). Applies pitch-black phosphor panels, sharp terminal borders, monospace typography, toggleable scanlines, and live iframe tile overrides without affecting other devices.</p>
+    <section class="shots">
+${asciiCards}
     </section>
     <h2>Visual Effect Overlay Layers</h2>
     <p class="lead">Transient full-screen effect overlays triggered by <code>trigger_effect</code> over any themed board — particle layers (confetti, fireworks, sparkles, snow, rain, hearts, matrix burst, spotlight) and screen overlays (pulse, flash).</p>

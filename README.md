@@ -83,6 +83,18 @@ Global or per-device color profiles that overlay the entire wall and always win 
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/theme-grayscale.jpg" width="150" alt="Grayscale theme layer"> | <img src="docs/screenshots/theme-invert.jpg" width="150" alt="Inverted theme layer"> | <img src="docs/screenshots/theme-grayscale-invert.jpg" width="150" alt="Grayscale Invert theme layer"> | <img src="docs/screenshots/theme-muted-matte.jpg" width="150" alt="Soft Matte theme layer"> | <img src="docs/screenshots/theme-high-contrast.jpg" width="150" alt="High Contrast theme layer"> |
 
+### AsciiFin CRT Terminal UI (Client-Side Only)
+
+Per-device CRT console skin toggled via **Settings (`S`) → This Device**, the **`>_`** button in the bottom-right status pill, or hotkey **`T`** (press **`C`** while active to cycle all 5 phosphor color profiles). Stored solely in `localStorage` so each browser/TV can run terminal mode independently — restyling the shell, modals, native tiles, charts, thinking animations, and sandboxed HTML Live Tiles in place while keeping photos, maps, QR codes, and pixel art clear:
+
+| Phosphor Green (Default) | Matrix Green | Amber CRT |
+| :---: | :---: | :---: |
+| ![AsciiFin Phosphor Green](docs/screenshots/asciifin-phosphor.jpg) | ![AsciiFin Matrix Green](docs/screenshots/asciifin-matrix.jpg) | ![AsciiFin Amber CRT](docs/screenshots/asciifin-amber.jpg) |
+
+| Cyber Cyan | Monochrome CRT | This Device Settings (`S`) |
+| :---: | :---: | :---: |
+| ![AsciiFin Cyber Cyan](docs/screenshots/asciifin-cyan.jpg) | ![AsciiFin Monochrome CRT](docs/screenshots/asciifin-mono.jpg) | ![AsciiFin Settings Modal](docs/screenshots/asciifin-settings.jpg) |
+
 ---
 
 ## Highlights
@@ -117,7 +129,7 @@ Global or per-device color profiles that overlay the entire wall and always win 
 - **API-Key Gating, Global Settings & Client-Always-Wins Local Overrides**:
   - Tiles requiring external API keys stay automatically disabled until configured via environment variables or **Settings -> API Keys**.
   - Global settings: tile enable/disable + live preview, custom bot prompt adjunct, user profile, default theme/palette/color profile, custom CSS overrides.
-  - Local per device: Day/Night override, 11 theme palettes, screen dimmer (`0–75%`), custom CSS, and **13 Color Profiles** (`grayscale`, `invert`, `grayscale-invert`, `sepia`, `warm-amber`, `night-red`, `nordic-cool`, `cyber-vivid`, `muted-matte`, `high-contrast`, `phosphor-green`) that always override global settings.
+  - Local per device: Day/Night override, 11 theme palettes, screen dimmer (`0–75%`), custom CSS, **AsciiFin CRT Terminal UI** (5 phosphor profiles: Phosphor Green, Matrix Green, Amber CRT, Cyber Cyan, Monochrome CRT + toggleable CRT scanlines + `T`/`C` hotkeys), and **13 Color Profiles** (`grayscale`, `invert`, `grayscale-invert`, `sepia`, `warm-amber`, `night-red`, `nordic-cool`, `cyber-vivid`, `muted-matte`, `high-contrast`, `phosphor-green`) that always override global settings.
 - **TV Remote D-Pad & Silent Ask Hermes**: Navigate tiles with arrow keys, press **OK** to expand any tile fullscreen, press **Down** past the bottom row to access the control pill (`💬 Ask`, `⚙ Settings`, `⛶ Fullscreen`), and send silent text queries with zero speaker audio.
 
 ---
