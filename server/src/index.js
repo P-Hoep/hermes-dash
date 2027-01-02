@@ -23,6 +23,8 @@ import { createDisplayMcpServer } from './mcp.js';
 import { renderWebpageSnapshot } from './webpage.js';
 import { refreshQuotes } from './quotes.js';
 import { FeedManager } from './feeds.js';
+import { AutoQueryScheduler } from './auto-scheduler.js';
+import { apiCache } from './api-cache.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -95,7 +97,7 @@ async function captureLiveScreenshot({ width = 1280, height = 720, waitMs = 2500
   }
 }
 
-const mcpHooks = { captureLiveScreenshot, feedManager };
+const mcpHooks = { captureLiveScreenshot, feedManager, autoScheduler: null, apiCache };
 
 // Viewer auth endpoints (username + password)
 app.post('/auth/login', (req, res) => {
@@ -164,6 +166,28 @@ app.post('/api/jev/latest', requireViewerAuth, (req, res) => {
 app.get('/api/jev/latest', requireViewerAuth, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({ ok: true, latest: latestJevRun });
+});
+
+// Auto-Query Rotation Dashboard page (/auto)
+app.get('/auto', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!getAuthenticatedViewer(req)) {
+    return res.sendFile(path.join(config.publicDir, 'login.html'));
+  }
+  return res.sendFile(path.join(config.publicDir, 'auto.html'));
+});
+
+// API Cache stats & clear endpoints
+app.get('/api/cache/stats', requireViewerAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, cache: apiCache.getStats() });
+});
+
+app.post('/api/cache/clear', requireViewerAuth, (req, res) => {
+  const ns = typeof req.body?.namespace === 'string' && req.body.namespace.trim() ? req.body.namespace.trim() : null;
+  const removed = apiCache.clear(ns);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, removed, cache: apiCache.getStats() });
 });
 
 // Protected static assets for the authenticated display renderer
@@ -351,7 +375,7 @@ function startAskJob(query, settings, apiUrl, apiKey) {
     `[APP DASHBOARD QUERY — SILENT, ZERO AUDIO]\n` +
     `${profileNote}${promptAdjunct}` +
     `The user submitted this query from the TV dashboard app input. DO NOT broadcast on Echo Dots, DO NOT call assist_satellite, DO NOT send notifications, and DO NOT play any audio.\n` +
-    `The shared TV board layout is designed automatically by JEV (hermes-display-director) and its tiles are populated from your answer by the display subagent. DO NOT call get_dashboard_briefing, set_panel, set_scene, or show_html to design a board yourself — unless the user is explicitly asking to clear the screen or change a theme/setting, just answer the user's request directly and accurately using your research, media, and home tools.\n\n` +
+    `The shared TV board layout is designed automatically by JEV (hermes-display-director) and its tiles are populated from your answer by the display subagent. DO NOT call get_dashboard_briefing, set_panel, set_scene, or show_html to design a board yourself — unless the user is explicitly asking to clear the screen, change a theme/setting, or view/modify the auto-query schedule (use get_auto_query_schedule / manage_auto_query_schedule / run_auto_query_now), just answer the user's request directly and accurately using your research, media, and home tools.\n\n` +
     `User query: ${query}`;
 
   const ctrl = new AbortController();
@@ -406,6 +430,7 @@ app.post('/api/ask-hermes', requireViewerAuth, async (req, res) => {
     return res.status(503).json({ error: 'HERMES_API_KEY is not configured in server environment.' });
   }
   const settings = store.getSettings();
+  autoScheduler.recordUserActivity('ask-hermes');
   const job = startAskJob(query, settings, apiUrl, apiKey);
   const waitForCompletion = req.body?.async !== true && req.body?.wait !== false && req.query?.async !== '1';
   const pendingAnswer = 'Hermes is still working on this in the background. The TV board will update automatically when it finishes.';
@@ -446,6 +471,93 @@ app.get('/api/ask-hermes/latest', requireViewerAuth, (_req, res) => {
   const latest = jobs.length ? jobs[jobs.length - 1] : null;
   res.setHeader('Cache-Control', 'no-store');
   return res.json({ ok: true, latest: latest ? publicAskJob(latest) : null });
+});
+
+// Server-side Auto-Query Idle Rotation Scheduler
+const autoScheduler = new AutoQueryScheduler({
+  dataDir: config.dataDir,
+  getConnectedClients: () => countViewers(),
+  isHermesJobRunning: () => Array.from(askJobs.values()).some((j) => j.status === 'running'),
+  executeQuery: async (query) => {
+    const apiUrl = String(process.env.HERMES_API_URL || 'http://host.docker.internal:8642/v1/chat/completions').trim();
+    const apiKey = String(process.env.HERMES_API_KEY || '').trim();
+    if (!apiKey) throw new Error('HERMES_API_KEY is not configured in server environment.');
+    const job = startAskJob(query, store.getSettings(), apiUrl, apiKey);
+    await job.promise;
+    return publicAskJob(job);
+  },
+});
+mcpHooks.autoScheduler = autoScheduler;
+
+store.on('broadcast', (ev) => {
+  if (ev?.type === 'scene:set' && !ev.scene?.transient) {
+    const isThinking = ev.scene?.elements?.length === 1 && ev.scene.elements[0]?.props?.slot === 'thinking_boot';
+    if (!isThinking && !autoScheduler.isAutoJobActive()) {
+      autoScheduler.recordUserActivity('scene');
+    }
+  }
+});
+
+app.get('/api/auto-queries', requireViewerAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, ...autoScheduler.getSnapshot(), cache: apiCache.getStats() });
+});
+
+app.put('/api/auto-queries/config', requireViewerAuth, (req, res) => {
+  const snap = autoScheduler.updateConfig(req.body || {});
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, ...snap, cache: apiCache.getStats() });
+});
+
+app.post('/api/auto-queries/items', requireViewerAuth, (req, res) => {
+  try {
+    const item = autoScheduler.addQuery(req.body || {});
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json({ ok: true, item, ...autoScheduler.getSnapshot() });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.put('/api/auto-queries/items/:id', requireViewerAuth, (req, res) => {
+  try {
+    const item = autoScheduler.updateQuery(String(req.params.id || ''), req.body || {});
+    if (!item) return res.status(404).json({ ok: false, error: 'Query not found.' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, item, ...autoScheduler.getSnapshot() });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/auto-queries/items/:id', requireViewerAuth, (req, res) => {
+  const removed = autoScheduler.deleteQuery(String(req.params.id || ''));
+  if (!removed) return res.status(404).json({ ok: false, error: 'Query not found.' });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, ...autoScheduler.getSnapshot() });
+});
+
+app.post('/api/auto-queries/run', requireViewerAuth, (req, res) => {
+  const queryId = typeof req.body?.id === 'string' && req.body.id.trim() ? req.body.id.trim() : null;
+  if (autoScheduler.isAutoJobActive() || Array.from(askJobs.values()).some((j) => j.status === 'running')) {
+    return res.status(409).json({ ok: false, error: 'A Hermes query is already running.' });
+  }
+  const target = queryId
+    ? autoScheduler.config.queries.find((q) => q.id === queryId)
+    : autoScheduler.config.queries.find((q) => q.enabled);
+  if (!target) return res.status(404).json({ ok: false, error: 'No enabled query found to run.' });
+  // Run asynchronously so the UI immediately shows live running state
+  autoScheduler.runQueryNow(queryId, 'manual-now').catch((err) => {
+    console.warn('[auto-scheduler] manual run failed:', err.message);
+  });
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(202).json({ ok: true, started: true, ...autoScheduler.getSnapshot() });
+});
+
+app.post('/api/auto-queries/reset-defaults', requireViewerAuth, (_req, res) => {
+  const snap = autoScheduler.resetDefaults();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, ...snap });
 });
 
 // Protected media & uploaded assets (accessible via viewer session OR per-asset HMAC signature for sandboxed iframes)
@@ -674,6 +786,7 @@ setInterval(() => {
 }, 25000).unref();
 
 httpServer.listen(config.port, config.host, () => {
+  autoScheduler.start();
   console.log(
     `[hermes-display] Listening on http://${config.host}:${config.port} (public: ${config.publicUrl}, users: ${config.viewerUsers.size})`
   );

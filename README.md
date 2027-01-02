@@ -12,6 +12,7 @@ A self-hosted, real-time **Windows Live Tiles** visual wall for TVs (Google TV, 
 - **Automated Bot Install Spec**: [`BOT_INSTALL_GUIDE.md`](BOT_INSTALL_GUIDE.md) or **https://hermes-dash-demo.pages.dev/llms.txt**
 - **Prebuilt Android TV / Fire TV App**: [`android/dist/hermes-display.apk`](android/dist/hermes-display.apk)
 - **Chrome Extension (Quick Ask)**: [`chrome-extension/`](chrome-extension/) — load unpacked in `chrome://extensions`, configure your server URL + viewer username/password or MCP token, then send silent queries from the toolbar popup.
+- **Built-in Companion Pages**: `/auto` (Auto-Query Idle Scheduler & API Cache Monitor — also controllable by Hermes via `get_auto_query_schedule`, `manage_auto_query_schedule`, and `run_auto_query_now` MCP tools) and `/jev` (live JEV routing inspector).
 
 ---
 
@@ -146,6 +147,11 @@ Per-device CRT console skin toggled via **Settings (`S`) → This Device**, the 
   - Use `chart-line`, `chart-area`, `chart-bar` or `chart-donut` with 2–12 matching labels and numeric values. For example, `{"title":"Visits","labels":["Mon","Tue"],"values":[12,18]}`. Donut shares must be nonnegative with a positive total.
   - Use `auto-qr-tile` with `{"url":"https://example.org/"}` to display a scannable link. The server encodes the URL locally. Anyone viewing the screen can scan it.
   - Set `FINNHUB_API_KEY` on the server to enable `auto-stock-tile`. Supply `{"symbol":"AAPL"}` for a US stock. The server shares quotes across screens, caches each ticker for one minute and shows the quote time.
+- **Auto-Query Idle Scheduler (`/auto`) & Smart `auto-*` API Caching**:
+  - Server-side idle rotation scheduler (`/auto`) automatically runs curated natural-language queries through Hermes after configurable user inactivity (`idleMinutes`), supporting **Shuffle (non-repeating random)**, **Sequential**, and **Per-Query Timed (`everyMinutes`)** modes, viewer-presence gating, full CRUD, and live run history.
+  - Exposes `get_auto_query_schedule`, `manage_auto_query_schedule`, and `run_auto_query_now` on the `hermes-display` MCP server so you can tell Hermes by voice or chat to add, edit, pause, or re-time scheduled dashboard queries.
+  - Shared in-memory TTL + LRU + in-flight request deduplication cache ([`server/src/api-cache.js`](server/src/api-cache.js)) protects Open-Meteo, Nominatim geocoding, OpenSky flights, GitHub, CoinGecko, Wikipedia, TMDB, YouTube, Pixabay, NASA, ESPN, Reddit, and Art Museum endpoints from redundant hits, with live hit-rate telemetry on `/auto`.
+  - Disk-backed **JEV Plan Cache** in [`jev_router.py`](hermes-plugin/hermes-display-director/jev_router.py) caches routed tile plans keyed by normalized query + enabled tile catalog fingerprint + settings (6h TTL, instant auto-invalidation whenever tiles are added, edited, enabled, or disabled) so recurring scheduled queries skip redundant JEV LLM stages in milliseconds.
 - **Self-Healing Tile Validation & Error Recovery**:
   - Missing required keys, invalid URLs/SVG, disabled tiles, or typo'd slugs throw explicit actionable errors with closest slug suggestions and example payloads.
   - Query load failures return structured `slotErrors` immediately (and trigger a 1-shot silent recovery callback for slower async tiles) so the agent can fix or swap the slot automatically.

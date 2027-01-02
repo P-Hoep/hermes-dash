@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hermes Display — Auto-Query Scheduler &amp; API Cache</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    .hidden { display: none !important; }
+    body {
+      margin: 0; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: #070a13;
+      background-image: radial-gradient(circle at 10% -10%, rgba(16,185,129,0.16), transparent 38%), radial-gradient(circle at 90% 0%, rgba(56,189,248,0.15), transparent 42%);
+      color: #f1f5f9; line-height: 1.45; min-height: 100vh;
+    }
+    a { color: #7dd3fc; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 20px 72px; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid rgba(148,163,184,0.16); }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 34px; height: 34px; }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.01em; }
+    .brand p { margin: 1px 0 0; color: #94a3b8; font-size: 12.5px; }
+    .nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid rgba(148,163,184,0.24); background: rgba(15,23,42,0.72); color: #cbd5e1; font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px rgba(52,211,153,0.8); }
+    .dot.paused { background: #64748b; box-shadow: none; }
+    .dot.running { background: #38bdf8; box-shadow: 0 0 12px rgba(56,189,248,0.95); }
+    .dot.waiting { background: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,0.8); }
+
+    button.btn { background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.25); padding: 7px 12px; font-size: 12.5px; font-weight: 650; cursor: pointer; font-family: inherit; }
+    button.btn:hover:not(:disabled) { background: rgba(255,255,255,0.16); }
+    button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.btn.primary { background: #0078d4; border-color: #38bdf8; color: #fff; }
+    button.btn.primary:hover:not(:disabled) { background: #0284c7; }
+    button.btn.good { background: #059669; border-color: #34d399; color: #fff; }
+    button.btn.danger { background: rgba(225,29,72,0.18); border-color: rgba(244,63,94,0.45); color: #fda4af; }
+    button.btn.sm { padding: 4px 9px; font-size: 11.5px; }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-top: 18px; }
+    .stat { background: rgba(15,23,42,0.78); border: 1px solid rgba(148,163,184,0.16); padding: 12px 14px; }
+    .stat .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; font-weight: 700; }
+    .stat .v { margin-top: 4px; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .stat .sub { font-size: 11.5px; color: #94a3b8; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-top: 20px; }
+    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card { background: rgba(15,23,42,0.78); border: 1px solid rgba(148,163,184,0.16); padding: 16px 18px; }
+    .card h2 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card .hint { color: #94a3b8; font-size: 12.5px; margin: 0 0 14px; }
+
+    .ctrl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+    label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #cbd5e1; font-weight: 600; }
+    input[type="text"], input[type="number"], textarea, select {
+      background: #050814; color: #f8fafc; border: 1px solid rgba(148,163,184,0.28);
+      padding: 8px 10px; font-size: 13px; font-family: inherit; outline: none; width: 100%;
+    }
+    input:focus, textarea:focus, select:focus { border-color: #38bdf8; }
+    .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+    .seg button { background: rgba(255,255,255,0.06); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.22); padding: 6px 10px; font-size: 12px; font-weight: 650; cursor: pointer; }
+    .seg button.active { background: #0078d4; border-color: #38bdf8; color: #fff; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #e2e8f0; cursor: pointer; }
+
+    .query-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+    .q-row { background: rgba(7,10,19,0.72); border: 1px solid rgba(148,163,184,0.18); border-left: 3px solid #38bdf8; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+    .q-row.disabled { opacity: 0.5; border-left-color: #475569; }
+    .q-row.active-now { border-color: #34d399; border-left-color: #34d399; box-shadow: 0 0 0 1px rgba(52,211,153,0.35); }
+    .q-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .q-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 750; font-size: 14.5px; }
+    .tag { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border: 1px solid rgba(56,189,248,0.35); color: #7dd3fc; background: rgba(56,189,248,0.1); }
+    .q-text { font-size: 13px; color: #cbd5e1; }
+    .q-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 11.5px; color: #94a3b8; }
+    .q-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .add-box { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(148,163,184,0.16); display: grid; grid-template-columns: 1fr 130px 100px; gap: 8px; }
+    .add-box .full { grid-column: 1 / -1; }
+    @media (max-width: 640px) { .add-box { grid-template-columns: 1fr; } }
+
+    .hist-list { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
+    .h-item { background: rgba(7,10,19,0.7); border: 1px solid rgba(148,163,184,0.14); padding: 9px 11px; font-size: 12px; }
+    .h-top { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+    .h-status { font-size: 10.5px; text-transform: uppercase; padding: 1px 6px; }
+    .h-status.done { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+    .h-status.running { background: rgba(56,189,248,0.2); color: #7dd3fc; }
+    .h-status.error { background: rgba(244,63,94,0.2); color: #fda4af; }
+    .h-sub { color: #94a3b8; margin-top: 4px; font-size: 11.5px; }
+
+    .cache-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; margin-top: 10px; }
+    .c-pill { background: rgba(7,10,19,0.75); border: 1px solid rgba(148,163,184,0.16); padding: 7px 9px; font-size: 11.5px; }
+    .c-pill b { display: block; color: #7dd3fc; font-size: 12px; }
+    .c-pill span { color: #94a3b8; }
+
+    .banner { margin-top: 14px; padding: 10px 12px; font-size: 12.5px; border: 1px solid rgba(56,189,248,0.4); background: rgba(56,189,248,0.12); color: #bae6fd; }
+    .banner.err { border-color: rgba(244,63,94,0.5); background: rgba(244,63,94,0.14); color: #fecaca; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <img src="/favicon.svg" alt="">
+        <div>
+          <h1>Auto-Query Idle Scheduler &amp; API Cache</h1>
+          <p>Automatically refreshes your live TV wall through Hermes during inactivity, with server-side TTL caching</p>
+        </div>
+      </div>
+      <div class="nav">
+        <span class="pill"><span class="dot" id="state-dot"></span><span id="state-label">Connecting…</span></span>
+        <button class="btn good" id="run-next-btn">▶ Run Next Now</button>
+        <a class="pill" href="/jev">JEV Inspector</a>
+        <a class="pill" href="/">← Live Tiles</a>
+      </div>
+    </header>
+
+    <div id="banner" class="banner hidden"></div>
+
+    <section class="stats">
+      <div class="stat">
+        <div class="k">Scheduler Status</div>
+        <div class="v" id="st-mode">—</div>
+        <div class="sub" id="st-reason">Loading…</div>
+      </div>
+      <div class="stat">
+        <div class="k">Next Auto-Query</div>
+        <div class="v" id="st-next">—</div>
+        <div class="sub" id="st-next-label">—</div>
+      </div>
+      <div class="stat">
+        <div class="k">User Inactivity</div>
+        <div class="v" id="st-idle">—</div>
+        <div class="sub" id="st-activity-src">—</div>
+      </div>
+      <div class="stat">
+        <div class="k">Connected Displays</div>
+        <div class="v" id="st-clients">—</div>
+        <div class="sub" id="st-viewer-rule">—</div>
+      </div>
+      <div class="stat">
+        <div class="k">API Cache Hit Rate</div>
+        <div class="v" id="st-cache-rate">—</div>
+        <div class="sub" id="st-cache-sub">—</div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:18px;">
+      <h2>
+        <span>Schedule Controls</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn primary" id="toggle-enabled-btn">Enabled</button>
+        </div>
+      </h2>
+      <p class="hint">Runs on the server even when this tab is closed. Manual queries or voice interactions automatically reset the inactivity timer.</p>
+
+      <div class="ctrl-grid">
+        <div class="field" style="display:flex;flex-direction:column;gap:6px;">
+          <span style="font-size:12px;color:#cbd5e1;font-weight:600;">Rotation Mode</span>
+          <div class="seg" id="mode-group">
+            <button type="button" data-mode="shuffle">Shuffle (Random)</button>
+            <button type="button" data-mode="sequential">Sequential</button>
+            <button type="button" data-mode="timed">Per-Query Timed</button>
+          </div>
+        </div>
+        <label class="field">
+          Inactivity Wait Before Starting (minutes)
+          <input type="number" id="inp-idle" min="1" max="240" value="10">
+        </label>
+        <label class="field">
+          Rotation Interval (minutes, Shuffle/Seq)
+          <input type="number" id="inp-interval" min="1" max="240" value="10">
+        </label>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <label class="check-row">
+            <input type="checkbox" id="inp-require-viewer" checked>
+            Only run when a TV / browser is connected
+          </label>
+          <button class="btn primary" id="save-config-btn">Save Schedule</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>
+          <span>Auto-Query Deck (<span id="q-count">0</span>)</span>
+          <button class="btn sm" id="reset-defaults-btn" title="Restore the curated default query pack">Restore Defaults</button>
+        </h2>
+        <p class="hint">In <strong>Shuffle</strong> / <strong>Sequential</strong> mode, enabled queries rotate every Rotation Interval. In <strong>Per-Query Timed</strong> mode, each query runs on its own <code>Every N min</code> schedule.</p>
+        <div class="query-list" id="query-list"></div>
+
+        <form class="add-box" id="add-form">
+          <input type="text" id="add-label" placeholder="Short label (e.g. Minneapolis Weather &amp; Flights)" required>
+          <input type="text" id="add-cat" placeholder="Category (Local)" value="General">
+          <input type="number" id="add-every" min="1" max="1440" value="15" title="Per-query interval in minutes (Timed mode)">
+          <textarea class="full" id="add-query" rows="2" placeholder="Natural-language query to send through Hermes..." required></textarea>
+          <div class="full" style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn primary">＋ Add Query to Deck</button>
+          </div>
+        </form>
+      </section>
+
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <section class="card">
+          <h2><span>Recent Auto-Runs</span></h2>
+          <p class="hint">Most recent queries triggered automatically or via Run Now.</p>
+          <div class="hist-list" id="history-list"></div>
+        </section>
+
+        <section class="card">
+          <h2>
+            <span>Auto-Tile API Cache</span>
+            <button class="btn sm danger" id="clear-cache-btn">Clear Cache</button>
+          </h2>
+          <p class="hint">Protects Open-Meteo, Nominatim, OpenSky, GitHub, CoinGecko, Wikipedia, TMDB, NASA, YouTube, Pixabay &amp; Reddit with TTL + in-flight request deduplication.</p>
+          <div class="q-meta" id="cache-summary"></div>
+          <div class="cache-grid" id="cache-grid"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let snapshot = null;
+    let editingId = null;
+
+    function fmtSec(s) {
+      if (s === null || s === undefined) return '—';
+      s = Math.max(0, Math.round(Number(s)));
+      if (s < 60) return s + 's';
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      if (m < 60) return rem ? `${m}m ${rem}s` : `${m}m`;
+      const h = Math.floor(m / 60);
+      return `${h}h ${m % 60}m`;
+    }
+
+    function fmtAgo(iso) {
+      if (!iso) return 'Never';
+      const sec = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000));
+      return fmtSec(sec) + ' ago';
+    }
+
+    function showBanner(msg, isErr = false) {
+      const el = document.getElementById('banner');
+      el.textContent = msg;
+      el.className = isErr ? 'banner err' : 'banner';
+      clearTimeout(window.__bannerTimer);
+      window.__bannerTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function render(data) {
+      snapshot = data;
+      const cfg = data.config || {};
+      const st = data.status || {};
+      const cache = data.cache || {};
+
+      const dot = document.getElementById('state-dot');
+      const lbl = document.getElementById('state-label');
+      if (st.running || st.hermesBusy) {
+        dot.className = 'dot running';
+        lbl.textContent = st.activeRun ? `Running: ${st.activeRun.label}` : 'Hermes busy…';
+      } else if (!cfg.enabled) {
+        dot.className = 'dot paused';
+        lbl.textContent = 'Paused';
+      } else if (st.nextRunInSeconds === null) {
+        dot.className = 'dot waiting';
+        lbl.textContent = st.reason || 'Waiting';
+      } else {
+        dot.className = 'dot';
+        lbl.textContent = 'Active';
+      }
+
+      document.getElementById('st-mode').textContent = cfg.enabled
+        ? (cfg.mode === 'shuffle' ? 'Shuffle' : cfg.mode === 'timed' ? 'Timed' : 'Sequential')
+        : 'Paused';
+      document.getElementById('st-reason').textContent = st.reason || '';
+      document.getElementById('st-next').textContent = st.running ? 'Running…' : (st.nextRunInSeconds !== null ? fmtSec(st.nextRunInSeconds) : '—');
+      document.getElementById('st-next-label').textContent = st.activeRun?.label || st.nextQueryLabel || '—';
+      document.getElementById('st-idle').textContent = fmtSec(st.idleSeconds);
+      document.getElementById('st-activity-src').textContent = `Last activity: ${st.lastUserActivitySource || 'boot'} (${fmtAgo(st.lastUserActivityAt)})`;
+      document.getElementById('st-clients').textContent = String(st.connectedClients ?? 0);
+      document.getElementById('st-viewer-rule').textContent = cfg.requireActiveViewer ? 'Requires ≥ 1 viewer' : 'Runs even with 0 viewers';
+
+      document.getElementById('st-cache-rate').textContent = `${cache.hitRatePct ?? 0}%`;
+      document.getElementById('st-cache-sub').textContent = `${cache.entries ?? 0} cached · ${cache.hits ?? 0} hits · ${cache.coalesced ?? 0} coalesced`;
+
+      const toggleBtn = document.getElementById('toggle-enabled-btn');
+      toggleBtn.textContent = cfg.enabled ? '● Scheduler ON (Click to Pause)' : '○ Scheduler PAUSED (Click to Enable)';
+      toggleBtn.className = cfg.enabled ? 'btn good' : 'btn';
+
+      document.getElementById('run-next-btn').disabled = Boolean(st.running || st.hermesBusy);
+
+      // Only update inputs when not actively focused
+      const inpIdle = document.getElementById('inp-idle');
+      const inpInt = document.getElementById('inp-interval');
+      const inpReq = document.getElementById('inp-require-viewer');
+      if (document.activeElement !== inpIdle) inpIdle.value = String(cfg.idleMinutes ?? 10);
+      if (document.activeElement !== inpInt) inpInt.value = String(cfg.intervalMinutes ?? 10);
+      if (document.activeElement !== inpReq) inpReq.checked = Boolean(cfg.requireActiveViewer);
+      document.querySelectorAll('#mode-group button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mode === cfg.mode);
+      });
+
+      // Render query deck (skip overwriting while editing inline)
+      const listEl = document.getElementById('query-list');
+      const queries = cfg.queries || [];
+      document.getElementById('q-count').textContent = `${queries.filter((q) => q.enabled).length}/${queries.length}`;
+      if (!editingId) {
+        listEl.innerHTML = queries.map((q) => {
+          const isRunning = st.activeRun && st.activeRun.queryId === q.id;
+          return `
+            <div class="q-row ${q.enabled ? '' : 'disabled'} ${isRunning ? 'active-now' : ''}" data-id="${esc(q.id)}">
+              <div class="q-top">
+                <div class="q-title">
+                  <span>${esc(q.label)}</span>
+                  <span class="tag">${esc(q.category)}</span>
+                  <span class="tag" style="border-color:rgba(251,191,36,0.35);color:#fde68a;background:rgba(251,191,36,0.08);">Every ${q.everyMinutes}m</span>
+                </div>
+                <div class="q-actions">
+                  <button class="btn sm good" data-act="run" ${st.running || st.hermesBusy ? 'disabled' : ''}>▶ Run</button>
+                  <button class="btn sm" data-act="toggle">${q.enabled ? 'Disable' : 'Enable'}</button>
+                  <button class="btn sm" data-act="edit">Edit</button>
+                  <button class="btn sm danger" data-act="del">✕</button>
+                </div>
+              </div>
+              <div class="q-text">${esc(q.query)}</div>
+              <div class="q-meta">
+                <span>Runs: <b>${q.runCount || 0}</b></span>
+                <span>Last run: <b>${fmtAgo(q.lastRunAt)}</b></span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Render history
+      const hist = data.history || [];
+      const hEl = document.getElementById('history-list');
+      hEl.innerHTML = hist.length
+        ? hist.map((h) => `
+          <div class="h-item">
+            <div class="h-top">
+              <span>${esc(h.label)}</span>
+              <span class="h-status ${esc(h.status)}">${esc(h.status)}</span>
+            </div>
+            <div class="h-sub">${esc(h.trigger)} · ${fmtAgo(h.startedAt)}${h.elapsedMs ? ` · ${(h.elapsedMs / 1000).toFixed(1)}s` : ''}</div>
+            ${h.error ? `<div class="h-sub" style="color:#fda4af;">${esc(h.error)}</div>` : (h.answerPreview ? `<div class="h-sub">${esc(h.answerPreview)}</div>` : '')}
+          </div>
+        `).join('')
+        : '<div class="h-sub">No auto-runs recorded yet. Click <b>Run Next Now</b> or wait for the inactivity timer.</div>';
+
+      // Render API cache stats
+      document.getElementById('cache-summary').innerHTML =
+        `<span>Hits: <b>${cache.hits ?? 0}</b></span><span>Misses: <b>${cache.misses ?? 0}</b></span><span>Coalesced: <b>${cache.coalesced ?? 0}</b></span><span>Entries: <b>${cache.entries ?? 0}</b></span>`;
+      const nsEntries = Object.entries(cache.byNamespace || {}).sort((a, b) => b[1].hits - a[1].hits || b[1].entries - a[1].entries);
+      document.getElementById('cache-grid').innerHTML = nsEntries.length
+        ? nsEntries.map(([ns, info]) => `
+          <div class="c-pill">
+            <b>${esc(ns)}</b>
+            <span>${info.entries} cached · ${info.hits} hits · TTL ${fmtSec(info.ttlSec)}</span>
+          </div>
+        `).join('')
+        : '<div class="h-sub">Cache warms automatically as auto-* tiles fetch weather, geocoding, flights, news, GitHub, art, etc.</div>';
+    }
+
+    function openInlineEdit(q) {
+      editingId = q.id;
+      const row = document.querySelector(`.q-row[data-id="${CSS.escape(q.id)}"]`);
+      if (!row) return;
+      row.innerHTML = `
+        <div style="display:grid;grid-template-columns:1fr 120px 95px;gap:8px;">
+          <input type="text" class="ed-label" value="${esc(q.label)}">
+          <input type="text" class="ed-cat" value="${esc(q.category)}">
+          <input type="number" class="ed-every" min="1" max="1440" value="${q.everyMinutes}">
+        </div>
+        <textarea class="ed-query" rows="2">${esc(q.query)}</textarea>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button class="btn sm" data-act="cancel-edit">Cancel</button>
+          <button class="btn sm primary" data-act="save-edit">Save</button>
+        </div>
+      `;
+    }
+
+    async function refresh() {
+      try {
+        const data = await api('/api/auto-queries');
+        render(data);
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    }
+
+    document.getElementById('toggle-enabled-btn').addEventListener('click', async () => {
+      try {
+        const next = !(snapshot?.config?.enabled);
+        const data = await api('/api/auto-queries/config', { method: 'PUT', body: JSON.stringify({ enabled: next }) });
+        render(data);
+        showBanner(next ? 'Auto-query scheduler enabled.' : 'Auto-query scheduler paused.');
+      } catch (err) { showBanner(err.message, true); }
+    });
+
+    document.querySelectorAll('#mode-group button').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          const data = await api('/api/auto-queries/config', { method: 'PUT', body: JSON.stringify({ mode: btn.dataset.mode }) });
+          render(data);
+        } catch (err) { showBanner(err.message, true); }
+      });
+    });
+
+    document.getElementById('save-config-btn').addEventListener('click', async () => {
+      try {
+        const data = await api('/api/auto-queries/config', {
+          method: 'PUT',
+          body: JSON.stringify({
+            idleMinutes: Number(document.getElementById('inp-idle').value),
+            intervalMinutes: Number(document.getElementById('inp-interval').value),
+            requireActiveViewer: document.getElementById('inp-require-viewer').checked,
+          }),
+        });
+        render(data);
+        showBanner('Schedule saved.');
+      } catch (err) { showBanner(err.message, true); }
+    });
+
+    document.getElementById('run-next-btn').addEventListener('click', async () => {
+      try {
+        const data = await api('/api/auto-queries/run', { method: 'POST', body: JSON.stringify({}) });
+        render(data);
+        showBanner('Triggered next auto-query through Hermes!');
+      } catch (err) { showBanner(err.message, true); }
+    });
+
+    document.getElementById('reset-defaults-btn').addEventListener('click', async () => {
+      if (!confirm('Restore the default curated Minneapolis & Homelab query deck?')) return;
+      try {
+        editingId = null;
+        const data = await api('/api/auto-queries/reset-defaults', { method: 'POST', body: '{}' });
+        render(data);
+        showBanner('Restored default query pack.');
+      } catch (err) { showBanner(err.message, true); }
+    });
+
+    document.getElementById('clear-cache-btn').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/cache/clear', { method: 'POST', body: '{}' });
+        showBanner(`Cleared ${res.removed} cached API entries.`);
+        refresh();
+      } catch (err) { showBanner(err.message, true); }
+    });
+
+    document.getElementById('add-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const data = await api('/api/auto-queries/items', {
+          method: 'POST',
+          body: JSON.stringify({
+            label: document.getElementById('add-label').value,
+            category: document.getElementById('add-cat').value,
+            everyMinutes: Number(document.getElementById('add-every').value),
+            query: document.getElementById('add-query').value,
+          }),
+        });
+        document.getElementById('add-label').value = '';
+        document.getElementById('add-query').value = '';
+        render(data);
+        showBanner('Added query to deck.');
+      } catch (err) { showBanner(err.message, true); }
+    });
+
+    document.getElementById('query-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const row = btn.closest('.q-row');
+      const id = row?.dataset.id;
+      const q = (snapshot?.config?.queries || []).find((x) => x.id === id);
+      const act = btn.dataset.act;
+      try {
+        if (act === 'run') {
+          const data = await api('/api/auto-queries/run', { method: 'POST', body: JSON.stringify({ id }) });
+          render(data);
+          showBanner(`Running "${q?.label || id}" through Hermes…`);
+        } else if (act === 'toggle' && q) {
+          const data = await api(`/api/auto-queries/items/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ enabled: !q.enabled }),
+          });
+          render(data);
+        } else if (act === 'edit' && q) {
+          openInlineEdit(q);
+        } else if (act === 'cancel-edit') {
+          editingId = null;
+          refresh();
+        } else if (act === 'save-edit') {
+          const label = row.querySelector('.ed-label').value;
+          const category = row.querySelector('.ed-cat').value;
+          const everyMinutes = Number(row.querySelector('.ed-every').value);
+          const query = row.querySelector('.ed-query').value;
+          editingId = null;
+          const data = await api(`/api/auto-queries/items/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ label, category, everyMinutes, query }),
+          });
+          render(data);
+          showBanner('Updated query.');
+        } else if (act === 'del') {
+          const data = await api(`/api/auto-queries/items/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          render(data);
+          showBanner('Deleted query.');
+        }
+      } catch (err) {
+        showBanner(err.message, true);
+      }
+    });
+
+    refresh();
+    setInterval(refresh, 3000);
+  </script>
+</body>
+</html>

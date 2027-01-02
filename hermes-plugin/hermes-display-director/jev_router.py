@@ -41,6 +41,8 @@ Zero third-party Python dependencies (pure stdlib).
 from __future__ import annotations
 
 import argparse
+import copy
+import hashlib
 import json
 import os
 import random
@@ -52,6 +54,138 @@ from typing import Any
 DEFAULT_JEV_MODEL = os.environ.get("HERMES_DISPLAY_JEV_MODEL", "jev-1.16").strip() or "jev-1.16"
 DEFAULT_TOP_K_STAGE1 = int(os.environ.get("HERMES_DISPLAY_JEV_STAGE1_TOP", "22"))
 DEFAULT_MIN_SCORE = float(os.environ.get("HERMES_DISPLAY_JEV_MIN_SCORE", "0.20"))
+JEV_CACHE_TTL_SEC = int(os.environ.get("HERMES_DISPLAY_JEV_CACHE_TTL_SEC", "21600"))
+JEV_CACHE_MAX_ENTRIES = int(os.environ.get("HERMES_DISPLAY_JEV_CACHE_MAX", "128"))
+JEV_CACHE_DISABLED = os.environ.get("HERMES_DISPLAY_JEV_CACHE_DISABLE", "").strip().lower() in ("1", "true", "yes")
+JEV_CACHE_PATH = os.environ.get("HERMES_DISPLAY_JEV_CACHE_PATH", "/opt/data/cache/jev_plan_cache.json").strip()
+
+
+def _resolve_cache_path() -> str:
+    candidates = [JEV_CACHE_PATH, "/tmp/jev_plan_cache.json"]
+    for p in candidates:
+        if not p:
+            continue
+        try:
+            d = os.path.dirname(p)
+            if d:
+                os.makedirs(d, exist_ok=True)
+            return p
+        except Exception:
+            continue
+    return "/tmp/jev_plan_cache.json"
+
+
+def _catalog_fingerprint(enabled_tiles: list[dict[str, Any]]) -> str:
+    items = sorted(
+        (
+            str(t.get("slug") or ""),
+            str(t.get("name") or ""),
+            str(t.get("description") or ""),
+        )
+        for t in (enabled_tiles or [])
+        if t.get("slug")
+    )
+    raw = json.dumps(items, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _plan_cache_key(
+    user_msg: str,
+    assistant_reply: str,
+    tool_notes: str,
+    catalog_fp: str,
+    tile_min: int,
+    tile_max: int,
+    voice_profile: str,
+    director_prompt: str,
+    model: str,
+) -> str:
+    norm_user = re.sub(r"\s+", " ", (user_msg or "").strip().lower())
+    norm_reply = re.sub(r"\s+", " ", (assistant_reply or "").strip().lower())[:800]
+    norm_tools = re.sub(r"\s+", " ", (tool_notes or "").strip().lower())[:300]
+    payload = json.dumps(
+        {
+            "u": norm_user,
+            "r": hashlib.sha256(norm_reply.encode("utf-8")).hexdigest()[:16] if norm_reply else "",
+            "t": hashlib.sha256(norm_tools.encode("utf-8")).hexdigest()[:12] if norm_tools else "",
+            "cat": catalog_fp,
+            "min": tile_min,
+            "max": tile_max,
+            "vp": (voice_profile or "").strip(),
+            "dp": (director_prompt or "").strip(),
+            "m": model,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _load_plan_cache() -> dict[str, Any]:
+    path = _resolve_cache_path()
+    try:
+        if not os.path.exists(path):
+            return {}
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_plan_cache(cache: dict[str, Any]) -> None:
+    path = _resolve_cache_path()
+    now = time.time()
+    cleaned = {
+        k: v
+        for k, v in cache.items()
+        if isinstance(v, dict) and float(v.get("expiresAt", 0)) > now
+    }
+    if len(cleaned) > JEV_CACHE_MAX_ENTRIES:
+        ordered = sorted(cleaned.items(), key=lambda kv: float(kv[1].get("lastHitAt", kv[1].get("createdAt", 0))))
+        cleaned = dict(ordered[-JEV_CACHE_MAX_ENTRIES:])
+    try:
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(cleaned, fh, separators=(",", ":"))
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
+def _lookup_cached_plan(cache_key: str) -> tuple[dict[str, Any] | None, int]:
+    if JEV_CACHE_DISABLED or JEV_CACHE_TTL_SEC <= 0:
+        return None, 0
+    cache = _load_plan_cache()
+    entry = cache.get(cache_key)
+    now = time.time()
+    if not isinstance(entry, dict) or float(entry.get("expiresAt", 0)) <= now:
+        return None, 0
+    plan = entry.get("plan")
+    if not isinstance(plan, dict) or not plan.get("mosaicSlots"):
+        return None, 0
+    entry["lastHitAt"] = now
+    entry["hits"] = int(entry.get("hits", 0)) + 1
+    _save_plan_cache(cache)
+    age_sec = max(0, int(now - float(entry.get("createdAt", now))))
+    return copy.deepcopy(plan), age_sec
+
+
+def _store_cached_plan(cache_key: str, plan: dict[str, Any]) -> None:
+    if JEV_CACHE_DISABLED or JEV_CACHE_TTL_SEC <= 0:
+        return
+    if not isinstance(plan, dict) or not plan.get("mosaicSlots"):
+        return
+    cache = _load_plan_cache()
+    now = time.time()
+    cache[cache_key] = {
+        "createdAt": now,
+        "lastHitAt": now,
+        "expiresAt": now + JEV_CACHE_TTL_SEC,
+        "hits": 0,
+        "plan": copy.deepcopy(plan),
+    }
+    _save_plan_cache(cache)
 
 # All read-only display views exposed by each MCP tile (ZERO CRUD / write actions!)
 MCP_READONLY_VIEWS: dict[str, dict[str, dict[str, Any]]] = {
@@ -838,6 +972,7 @@ def route_tiles(
     model: str = DEFAULT_JEV_MODEL,
     top_k_stage1: int = DEFAULT_TOP_K_STAGE1,
     min_score: float = DEFAULT_MIN_SCORE,
+    use_cache: bool = True,
 ) -> dict[str, Any]:
     """Run 3-stage intent / coverage / relevance JEV router:
       Stage 1: Intent + coverage classification (primary objective, coverage priorities, palette).
@@ -864,6 +999,31 @@ def route_tiles(
     except Exception:
         tile_max = max(tile_min, 10)
     range_label = f"{tile_min}" if tile_min == tile_max else f"{tile_min}-{tile_max}"
+
+    # Check catalog-fingerprinted JEV plan cache (auto-invalidates whenever enabled tiles or settings change)
+    catalog_fp = _catalog_fingerprint(enabled_tiles)
+    cache_key = _plan_cache_key(
+        user_msg=user_msg,
+        assistant_reply=assistant_reply,
+        tool_notes=tool_notes,
+        catalog_fp=catalog_fp,
+        tile_min=tile_min,
+        tile_max=tile_max,
+        voice_profile=briefing.get("voiceProfile") or "",
+        director_prompt=briefing.get("directorPrompt") or "",
+        model=model,
+    )
+    if use_cache:
+        cached_plan, age_sec = _lookup_cached_plan(cache_key)
+        if cached_plan is not None:
+            cached_plan["cacheHit"] = True
+            cached_plan["cacheAgeSec"] = age_sec
+            cached_plan["catalogFingerprint"] = catalog_fp[:12]
+            cached_plan["stage1Ms"] = 0
+            cached_plan["stage2Ms"] = 0
+            cached_plan["stage3Ms"] = 0
+            cached_plan["totalMs"] = int((time.time() - t_start) * 1000)
+            return cached_plan
 
     eval_state = {
         "user_said": user_msg[:1200],
@@ -1548,9 +1708,11 @@ def route_tiles(
     for slot in mosaic_slots:
         pcat = str(slot.get("primaryCoverage") or "unmapped")
         final_coverage_counts[pcat] = final_coverage_counts.get(pcat, 0) + 1
-    return {
+    result_plan = {
         "model": model,
         "pipeline": "3-stage-intent-coverage",
+        "cacheHit": False,
+        "catalogFingerprint": catalog_fp[:12],
         "palette": palette,
         "primaryIntent": primary_intent,
         "coverageScores": {c: round(coverage_scores.get(c, 0.0), 3) for c in COVERAGE_CATEGORIES},
@@ -1597,14 +1759,18 @@ def route_tiles(
         ],
         "tiles": sorted_finalists[:12],
     }
+    if use_cache:
+        _store_cached_plan(cache_key, result_plan)
+    return result_plan
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run 3-stage hierarchical JEV tile & MCP view router.")
     parser.add_argument("--user", required=True, help="User prompt text")
     parser.add_argument("--reply", default="", help="Assistant reply text")
     parser.add_argument("--tools", default="", help="Optional tool notes")
     parser.add_argument("--model", default=DEFAULT_JEV_MODEL, help="JEV model ID (default: jev-1.16)")
+    parser.add_argument("--no-cache", action="store_true", help="Bypass the JEV plan cache")
     args = parser.parse_args()
-    plan = route_tiles(args.user, args.reply, args.tools, model=args.model)
+    plan = route_tiles(args.user, args.reply, args.tools, model=args.model, use_cache=not args.no_cache)
     print(json.dumps(plan, indent=2))
 
 

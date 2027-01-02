@@ -5,6 +5,7 @@ import { validateSafeRemoteUrl } from './security.js';
 import { quote } from './quotes.js';
 import { resolveExtraAutoTiles } from './resolvers-extra.js';
 import { resolveMcpTileView } from './oliver-mcp-views.js';
+import { apiCache, CACHE_TTL } from './api-cache.js';
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
   const controller = new AbortController();
@@ -811,24 +812,28 @@ export function getConfiguredMediaProviders() {
 }
 
 export async function geocodeAddress(address) {
-  const res = await fetchWithTimeout(
-    `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(String(address))}`,
-    {
-      headers: {
-        'User-Agent': 'HermesDisplay/1.0',
-        Accept: 'application/json',
+  const clean = String(address || '').trim();
+  if (!clean) return null;
+  return apiCache.wrap('geocode', clean, CACHE_TTL.GEOCODE, async () => {
+    const res = await fetchWithTimeout(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(clean)}`,
+      {
+        headers: {
+          'User-Agent': 'HermesDisplay/1.0',
+          Accept: 'application/json',
+        },
       },
-    },
-    8500
-  );
-  if (!res.ok) return null;
-  const hits = await res.json();
-  if (!Array.isArray(hits) || hits.length === 0) return null;
-  return {
-    lat: Number(hits[0].lat),
-    lon: Number(hits[0].lon),
-    address: hits[0].display_name || String(address),
-  };
+      8500
+    );
+    if (!res.ok) return null;
+    const hits = await res.json();
+    if (!Array.isArray(hits) || hits.length === 0) return null;
+    return {
+      lat: Number(hits[0].lat),
+      lon: Number(hits[0].lon),
+      address: hits[0].display_name || clean,
+    };
+  });
 }
 
 /**
@@ -1010,14 +1015,14 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
             .map((i) => ({ url: i.url, title: i.title, source: i.source || 'web' }));
         };
 
-        let pick = await tryQuery(String(q));
-        if (!pick.length) {
+        let pick = await apiCache.wrap('ascii-photo', `${pref}:${String(q)}`, CACHE_TTL.MEDIA_SEARCH, () => tryQuery(String(q)));
+        if (!pick || !pick.length) {
           const shortQ = String(q).replace(/[^\w\s-]/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
           if (shortQ && shortQ.toLowerCase() !== String(q).toLowerCase()) {
-            pick = await tryQuery(shortQ);
+            pick = await apiCache.wrap('ascii-photo', `${pref}:${shortQ}`, CACHE_TTL.MEDIA_SEARCH, () => tryQuery(shortQ));
           }
         }
-        if (pick.length) {
+        if (Array.isArray(pick) && pick.length) {
           out.photos = pick;
           out.imageUrl = pick[0].url;
           out.source = pick[0].source || 'photo-api';
@@ -1027,15 +1032,20 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
     } else if (slug === 'auto-photo-tile' || slug === 'live-photo-peek') {
       const q = out.query || out.search;
       if (q && !out.imageUrl && !out.photos) {
-        let found = await searchAndCacheMedia(store, { query: String(q), kind: 'photo', limit: 4, cacheCount: 3 });
-        if (!found.items.length) {
+        let found = await apiCache.wrap('photo', String(q), CACHE_TTL.MEDIA_SEARCH, () =>
+          searchAndCacheMedia(store, { query: String(q), kind: 'photo', limit: 4, cacheCount: 3 })
+        );
+        if (!found?.items?.length) {
           const shortQ = String(q).replace(/[^\w\s-]/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
           if (shortQ && shortQ.toLowerCase() !== String(q).toLowerCase()) {
-            found = await searchAndCacheMedia(store, { query: shortQ, kind: 'photo', limit: 4, cacheCount: 3 });
+            found = await apiCache.wrap('photo', shortQ, CACHE_TTL.MEDIA_SEARCH, () =>
+              searchAndCacheMedia(store, { query: shortQ, kind: 'photo', limit: 4, cacheCount: 3 })
+            );
           }
         }
-        const urls = found.items.filter((i) => i.cachedLocally).map((i) => ({ url: i.url, title: i.title }));
-        const fallback = found.items.map((i) => ({ url: i.url, title: i.title }));
+        const items = found?.items || [];
+        const urls = items.filter((i) => i.cachedLocally).map((i) => ({ url: i.url, title: i.title }));
+        const fallback = items.map((i) => ({ url: i.url, title: i.title }));
         const pick = urls.length ? urls : fallback;
         out.photos = pick;
         if (pick[0]) {
@@ -1048,18 +1058,23 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
     } else if (slug === 'auto-gif-tile' || slug === 'live-gif-reaction') {
       const q = out.query || out.search;
       if (q && !out.gifUrl) {
-        const found = await searchAndCacheMedia(store, { query: String(q), kind: 'gif', limit: 4, cacheCount: 2 });
-        const hit = found.items.find((i) => i.cachedLocally) || found.items[0];
+        const found = await apiCache.wrap('gif', String(q), CACHE_TTL.MEDIA_SEARCH, () =>
+          searchAndCacheMedia(store, { query: String(q), kind: 'gif', limit: 4, cacheCount: 2 })
+        );
+        const items = found?.items || [];
+        const hit = items.find((i) => i.cachedLocally) || items[0];
         if (hit) {
           out.gifUrl = hit.url;
-          out.gifs = found.items.map((i) => i.url);
+          out.gifs = items.map((i) => i.url);
         }
       }
     } else if (slug === 'auto-wiki-card') {
       const topic = out.topic || out.query || out.search;
       if (topic && !out.summary) {
-        const wiki = await fetchWikiSummary(store, String(topic));
-        Object.assign(out, wiki);
+        const wiki = await apiCache.wrap('wiki', String(topic), CACHE_TTL.WIKI, () =>
+          fetchWikiSummary(store, String(topic))
+        );
+        if (wiki) Object.assign(out, wiki);
       }
     } else if (['glance-rain', 'glance-trend', 'glance-wind', 'glance-sun'].includes(slug) || slug === 'auto-weather-tile' || slug === 'weather-current-hero' || slug === 'weather-7day-forecast') {
       const loc = out.location || out.city || out.query || (slug.startsWith('glance-') && (process.env.HERMES_DISPLAY_LOCATION || 'Minneapolis, MN'));
@@ -1068,7 +1083,7 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
         if (slug.startsWith('glance-') || slug === 'auto-weather-tile') out.weatherKey = id;
         const existing = store.getFeed(id);
         if (existing?.enabled && (feedManager.inFlight.has(id) ||
-            (store.state.data[id] && Date.now() - Date.parse(existing.lastUpdatedAt) < 600000))) return out;
+            (store.state.data[id] && Date.now() - Date.parse(existing.lastUpdatedAt) < CACHE_TTL.WEATHER_FEED))) return out;
         await feedManager.configureFeed({
           id,
           provider: 'weather',
@@ -1081,9 +1096,13 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
       const topic = out.topic || out.query;
       const rssUrl = out.rssUrl || (topic ? `https://news.google.com/rss/search?q=${encodeURIComponent(String(topic))}&hl=en-US&gl=US&ceid=US:en` : null);
       if (rssUrl && feedManager && !out.headlines) {
-        out.newsKey = 'auto_news_' + crypto.createHash('sha256').update(rssUrl).digest('hex').slice(0,16);
+        const id = 'auto_news_' + crypto.createHash('sha256').update(rssUrl).digest('hex').slice(0,16);
+        out.newsKey = id;
+        const existing = store.getFeed(id);
+        if (existing?.enabled && (feedManager.inFlight.has(id) ||
+            (store.state.data[id] && Date.now() - Date.parse(existing.lastUpdatedAt) < CACHE_TTL.NEWS_FEED))) return out;
         await feedManager.configureFeed({
-          id: out.newsKey,
+          id,
           provider: 'rss',
           params: { urls: [rssUrl], label: out.label || (topic ? `${topic} News` : 'Live News'), maxItems: 10 },
           intervalSeconds: 300,
@@ -1097,15 +1116,17 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
     } else if (slug === 'auto-video-tile') {
       const q = out.query || out.search;
       if (q && !out.videoUrl) {
-        const vids = await searchPixabayVideos(String(q), 4);
-        if (vids[0]) {
+        const vids = await apiCache.wrap('video', String(q), CACHE_TTL.MEDIA_SEARCH, () => searchPixabayVideos(String(q), 4));
+        if (vids && vids[0]) {
           out.videoUrl = vids[0].videoUrl;
           out.posterUrl = vids[0].posterUrl;
           out.videos = vids;
         } else {
           // Graceful fallback to real photo if no Pixabay video matches query
-          const found = await searchAndCacheMedia(store, { query: String(q), kind: 'photo', limit: 2, cacheCount: 1 });
-          if (found.items[0]) out.posterUrl = found.items[0].url;
+          const found = await apiCache.wrap('photo', String(q), CACHE_TTL.MEDIA_SEARCH, () =>
+            searchAndCacheMedia(store, { query: String(q), kind: 'photo', limit: 2, cacheCount: 1 })
+          );
+          if (found?.items?.[0]) out.posterUrl = found.items[0].url;
         }
       }
     } else if (slug === 'auto-map-tile') {
@@ -1123,12 +1144,17 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
       const q = out.query || out.movie || out.film || (out.title && out.title !== 'Cinema' ? out.title : '') || out.name;
       const person = out.query || out.movie || out.film ? undefined : out.person || out.actor || out.director;
       if ((q || person) && !out.imageUrl) {
-        const info = await fetchTmdb(store, { query: q, person, poster: out.poster });
+        const info = await apiCache.wrap('tmdb', `${q || ''}|${person || ''}|${Boolean(out.poster)}`, CACHE_TTL.MOVIE, () =>
+          fetchTmdb(store, { query: q, person, poster: out.poster })
+        );
         if (info) {
           Object.assign(out, info);
         } else if (q) {
-          const found = await searchAndCacheMedia(store, { query: String(q).split(/\s+/).slice(0, 4).join(' '), kind: 'photo', limit: 2, cacheCount: 1 });
-          if (found.items[0]) out.imageUrl = found.items[0].url;
+          const shortQ = String(q).split(/\s+/).slice(0, 4).join(' ');
+          const found = await apiCache.wrap('photo', shortQ, CACHE_TTL.MEDIA_SEARCH, () =>
+            searchAndCacheMedia(store, { query: shortQ, kind: 'photo', limit: 2, cacheCount: 1 })
+          );
+          if (found?.items?.[0]) out.imageUrl = found.items[0].url;
         }
       }
     } else if (slug === 'auto-imagine-tile') {
@@ -1153,40 +1179,41 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
     } else if (slug === 'auto-youtube-tile') {
       const q = out.query || out.search;
       if (q && !out.videoId) {
-        const yt = await fetchYouTubeVideo(store, q);
+        const yt = await apiCache.wrap('youtube', String(q), CACHE_TTL.MEDIA_SEARCH, () => fetchYouTubeVideo(store, q));
         if (yt) Object.assign(out, yt);
       }
     } else if (slug === 'auto-sports-tile') {
       if (!out.games) {
-        const sp = await fetchEspnSports({ team: out.team || out.query || '', league: out.league || '' });
-        Object.assign(out, sp);
+        const spKey = `${out.team || out.query || ''}|${out.league || ''}`;
+        const sp = await apiCache.wrap('sports', spKey, CACHE_TTL.SPORTS, () =>
+          fetchEspnSports({ team: out.team || out.query || '', league: out.league || '' })
+        );
+        if (sp) Object.assign(out, sp);
       }
     } else if (slug === 'auto-crypto-tile') {
       if (out.price === undefined) {
-        const c = await fetchCryptoCoin(out.coin || out.symbol || out.query || 'bitcoin');
+        const coin = out.coin || out.symbol || out.query || 'bitcoin';
+        const c = await apiCache.wrap('crypto', String(coin), CACHE_TTL.CRYPTO, () => fetchCryptoCoin(coin));
         if (c) Object.assign(out, c);
       }
     } else if (slug === 'auto-word-tile') {
       const w = out.word || out.query;
       if (w && !out.definition) {
-        const dict = await fetchDictionaryWord(w);
+        const dict = await apiCache.wrap('word', String(w), CACHE_TTL.WORD, () => fetchDictionaryWord(w));
         if (dict) Object.assign(out, dict);
       }
     } else if (slug === 'auto-book-tile') {
       const q = out.query || out.book || out.title;
       if (q && !out.coverUrl && !out.author) {
-        const b = await fetchOpenLibraryBook(store, q);
+        const b = await apiCache.wrap('book', String(q), CACHE_TTL.BOOK, () => fetchOpenLibraryBook(store, q));
         if (b) Object.assign(out, b);
       }
     } else if (slug === 'auto-space-tile') {
       if (out.lat === undefined && !out.mission) {
-        const sp = await fetchSpaceLive(out.mode || 'iss');
-        Object.assign(out, sp);
-      }
-    } else if (slug === 'auto-joke-tile') {
-      if (!out.setup) {
-        const jk = await fetchJoke(out.query || out.topic || '');
-        Object.assign(out, jk);
+        const mode = String(out.mode || 'iss').toLowerCase();
+        const ttl = mode === 'launch' ? CACHE_TTL.SPACE_LAUNCH : CACHE_TTL.SPACE_ISS;
+        const sp = await apiCache.wrap('space', mode, ttl, () => fetchSpaceLive(mode));
+        if (sp) Object.assign(out, sp);
       }
     } else if (slug === 'auto-quote-tile') {
       if (!out.quote) {

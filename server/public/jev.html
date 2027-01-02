@@ -107,6 +107,7 @@
       <div class="nav">
         <span class="pill"><span class="dot" id="live-dot"></span><span id="live-text">Connecting…</span></span>
         <button class="btn" id="refresh-btn">Refresh</button>
+        <a class="pill" href="/auto">Auto Queries</a>
         <a class="pill" href="/">← Dashboard</a>
       </div>
     </header>
@@ -192,7 +193,7 @@
 
       $('query-text').textContent = run.query || '(query not recorded)';
       $('query-sub').innerHTML = [
-        `<span>Model <code>${esc(plan.model || '—')}</code></span>`,
+        `<span>Model <code>${esc(plan.model || '—')}</code>${plan.cacheHit ? ` <span class="badge ess" title="Catalog fingerprint ${esc(plan.catalogFingerprint || '')}">CACHE HIT (${plan.cacheAgeSec ?? 0}s)</span>` : ''}</span>`,
         `<span>Pipeline <code>${esc(plan.pipeline || '—')}</code></span>`,
         `<span>Source <code>${esc(run.source || 'preview')}</code></span>`,
         `<span>Received <code>${esc(new Date(run.receivedAt).toLocaleString())}</code></span>`,

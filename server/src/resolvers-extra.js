@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { config } from './config.js';
 import { renderWebpageSnapshot } from './webpage.js';
 import { resolveExtendedAutoTiles } from './resolvers-extended.js';
+import { apiCache, CACHE_TTL } from './api-cache.js';
 
 async function fetchTimeout(url, options = {}, timeoutMs = 8000) {
   const ctrl = new AbortController();
@@ -494,14 +495,20 @@ async function fetchTransitTraffic(geocodeAddress, { from = 'Minneapolis, MN', t
 export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAddress, searchAndCacheMedia }, slug, out) {
   if (slug === 'auto-cocktail-tile') {
     if (!out.ingredients || !out.imageUrl) {
-      const c = await fetchCocktail(store, cacheRemoteImage, out.query || out.drink || '');
+      const q = String(out.query || out.drink || '').trim();
+      const c = q
+        ? await apiCache.wrap('cocktail', q, CACHE_TTL.RECIPE_DRINK, () => fetchCocktail(store, cacheRemoteImage, q))
+        : await fetchCocktail(store, cacheRemoteImage, '');
       if (c) Object.assign(out, c);
     }
     return true;
   }
   if (slug === 'auto-meal-tile') {
     if (!out.ingredients || !out.imageUrl) {
-      const m = await fetchMeal(store, cacheRemoteImage, out.query || out.meal || '');
+      const q = String(out.query || out.meal || '').trim();
+      const m = q
+        ? await apiCache.wrap('meal', q, CACHE_TTL.RECIPE_DRINK, () => fetchMeal(store, cacheRemoteImage, q))
+        : await fetchMeal(store, cacheRemoteImage, '');
       if (m) Object.assign(out, m);
     }
     return true;
@@ -509,7 +516,9 @@ export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAd
   if (slug === 'auto-pokemon-tile') {
     if (!out.stats || !out.imageUrl) {
       const rawName = String(out.name || out.query || '').trim();
-      let p = await fetchPokemon(store, cacheRemoteImage, rawName);
+      let p = rawName
+        ? await apiCache.wrap('pokemon', rawName, CACHE_TTL.POKEMON, () => fetchPokemon(store, cacheRemoteImage, rawName))
+        : await fetchPokemon(store, cacheRemoteImage, '');
       if (!p && rawName) {
         // Fallback: if caller passed a non-Pokemon animal/name, keep any custom info and attach a real photo, or fetch a random Pokemon
         if (out.flavor || out.genus) {
@@ -527,45 +536,52 @@ export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAd
   }
   if (slug === 'auto-history-today-tile') {
     if (!out.events) {
-      const h = await fetchHistoryToday(store, cacheRemoteImage);
+      const dayKey = new Date().toISOString().slice(0, 10);
+      const h = await apiCache.wrap('history-today', dayKey, CACHE_TTL.HISTORY_TODAY, () => fetchHistoryToday(store, cacheRemoteImage));
       if (h) Object.assign(out, h);
     }
     return true;
   }
   if (slug === 'auto-sun-moon-tile') {
     if (!out.moon) {
-      const sm = await fetchSunMoon(geocodeAddress, { location: out.location || 'Minneapolis, MN', lat: out.lat, lon: out.lon });
+      const loc = out.location || 'Minneapolis, MN';
+      const dayKey = `${loc}|${new Date().toISOString().slice(0, 10)}`;
+      const sm = await apiCache.wrap('sun-moon', dayKey, CACHE_TTL.SUN_MOON, () =>
+        fetchSunMoon(geocodeAddress, { location: loc, lat: out.lat, lon: out.lon })
+      );
       if (sm) Object.assign(out, sm);
     }
     return true;
   }
   if (slug === 'auto-aurora-forecast-tile') {
     if (out.kp === undefined) {
-      const a = await fetchAuroraForecast();
+      const a = await apiCache.wrap('aurora', 'noaa-kp', CACHE_TTL.AURORA, () => fetchAuroraForecast());
       if (a) Object.assign(out, a);
     }
     return true;
   }
   if (slug === 'auto-earthquake-tile') {
     if (!out.top) {
-      const q = await fetchEarthquakes();
+      const q = await apiCache.wrap('earthquakes', 'usgs-day', CACHE_TTL.EARTHQUAKES, () => fetchEarthquakes());
       if (q) Object.assign(out, q);
     }
     return true;
   }
   if (slug === 'auto-reddit-tile') {
     if (!out.posts) {
-      const r = await fetchRedditSub(store, cacheRemoteImage, out.subreddit || out.sub || out.query || 'EarthPorn');
+      const sub = out.subreddit || out.sub || out.query || 'EarthPorn';
+      const r = await apiCache.wrap('reddit', String(sub), CACHE_TTL.REDDIT, () => fetchRedditSub(store, cacheRemoteImage, sub));
       if (r) Object.assign(out, r);
     }
     return true;
   }
   if (slug === 'auto-transit-traffic-tile') {
     if (out.minutes === undefined) {
-      const t = await fetchTransitTraffic(geocodeAddress, {
-        from: out.from || 'Minneapolis, MN',
-        to: out.to || out.destination || out.query || 'MSP Airport, MN',
-      });
+      const from = out.from || 'Minneapolis, MN';
+      const to = out.to || out.destination || out.query || 'MSP Airport, MN';
+      const t = await apiCache.wrap('traffic', `${from}->${to}`, CACHE_TTL.TRAFFIC, () =>
+        fetchTransitTraffic(geocodeAddress, { from, to })
+      );
       if (t) Object.assign(out, t);
     }
     return true;
@@ -805,141 +821,149 @@ export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAd
     const mode = String(out.mode || 'apod').toLowerCase().trim();
     const apiKey = String(process.env.NASA_API_KEY || 'DEMO_KEY').trim();
     if (!out.imageUrl && !out.asteroids) {
-      try {
-        if (mode === 'neo' || mode === 'asteroids') {
-          const today = new Date().toISOString().slice(0, 10);
-          const res = await fetchTimeout(
-            `https://api.nasa.gov/neo/rest/v1/feed?start_date=${today}&end_date=${today}&api_key=${encodeURIComponent(apiKey)}`,
-            {},
-            8000
-          );
-          if (res.ok) {
-            const j = await res.json();
-            const list = (j?.near_earth_objects?.[today] || []).slice(0, 6).map((a) => {
-              const ca = a.close_approach_data?.[0] || {};
-              return {
-                name: String(a.name || '').replace(/[()]/g, ''),
-                hazardous: Boolean(a.is_potentially_hazardous_asteroid),
-                diameterM: Math.round(Number(a.estimated_diameter?.meters?.estimated_diameter_max || 0)),
-                missKm: Math.round(Number(ca.miss_distance?.kilometers || 0)),
-                speedKmh: Math.round(Number(ca.relative_velocity?.kilometers_per_hour || 0)),
-              };
-            });
-            Object.assign(out, {
-              mode: 'neo',
-              title: `${list.length} Near-Earth Asteroids`,
-              date: today,
-              explanation: list.some((x) => x.hazardous)
-                ? 'Potentially hazardous objects tracked today by NASA CNEOS.'
-                : 'All tracked approaches pass safely past Earth today.',
-              asteroids: list,
-            });
-          }
-        } else if (mode === 'mars') {
-          let gotMars = false;
-          try {
-            const jpl = await fetchTimeout(
-              'https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=8',
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const cacheKey = `${mode}|${out.date || todayKey}|${out.query || ''}`;
+      const ttl = mode === 'mars' ? CACHE_TTL.NASA_MARS : CACHE_TTL.NASA_DAILY;
+      const nasa = await apiCache.wrap('nasa', cacheKey, ttl, async () => {
+        const resObj = {};
+        try {
+          if (mode === 'neo' || mode === 'asteroids') {
+            const today = new Date().toISOString().slice(0, 10);
+            const res = await fetchTimeout(
+              `https://api.nasa.gov/neo/rest/v1/feed?start_date=${today}&end_date=${today}&api_key=${encodeURIComponent(apiKey)}`,
               {},
-              6500
+              8000
             );
-            if (jpl.ok) {
-              const data = await jpl.json();
-              const img = (data?.images || []).find((x) => x?.image_files?.medium || x?.image_files?.large || x?.image_files?.full_res);
-              const rawUrl = img?.image_files?.large || img?.image_files?.medium || img?.image_files?.full_res || '';
-              if (rawUrl) {
-                const imageUrl = await cacheRemoteImage(store, rawUrl, 'nasa_mars_2020');
-                Object.assign(out, {
-                  mode: 'mars',
-                  title: `Perseverance · ${img.camera?.instrument || 'Mars 2020'}`,
-                  date: String(img.date_taken_utc || '').slice(0, 10),
-                  explanation: img.caption || `Sol ${img.sol || ''} on Mars captured by NASA's Perseverance rover.`,
-                  imageUrl,
-                });
-                gotMars = true;
-              }
+            if (res.ok) {
+              const j = await res.json();
+              const list = (j?.near_earth_objects?.[today] || []).slice(0, 6).map((a) => {
+                const ca = a.close_approach_data?.[0] || {};
+                return {
+                  name: String(a.name || '').replace(/[()]/g, ''),
+                  hazardous: Boolean(a.is_potentially_hazardous_asteroid),
+                  diameterM: Math.round(Number(a.estimated_diameter?.meters?.estimated_diameter_max || 0)),
+                  missKm: Math.round(Number(ca.miss_distance?.kilometers || 0)),
+                  speedKmh: Math.round(Number(ca.relative_velocity?.kilometers_per_hour || 0)),
+                };
+              });
+              Object.assign(resObj, {
+                mode: 'neo',
+                title: `${list.length} Near-Earth Asteroids`,
+                date: today,
+                explanation: list.some((x) => x.hazardous)
+                  ? 'Potentially hazardous objects tracked today by NASA CNEOS.'
+                  : 'All tracked approaches pass safely past Earth today.',
+                asteroids: list,
+              });
             }
-          } catch { /* fallback to NASA Images API */ }
-          if (!gotMars) {
+          } else if (mode === 'mars') {
+            let gotMars = false;
             try {
-              const r2 = await fetchTimeout(
-                'https://images-api.nasa.gov/search?q=perseverance+mars+rover+surface&media_type=image&page_size=12',
+              const jpl = await fetchTimeout(
+                'https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=8',
                 {},
-                7000
+                6500
+              );
+              if (jpl.ok) {
+                const data = await jpl.json();
+                const img = (data?.images || []).find((x) => x?.image_files?.medium || x?.image_files?.large || x?.image_files?.full_res);
+                const rawUrl = img?.image_files?.large || img?.image_files?.medium || img?.image_files?.full_res || '';
+                if (rawUrl) {
+                  const imageUrl = await cacheRemoteImage(store, rawUrl, 'nasa_mars_2020');
+                  Object.assign(resObj, {
+                    mode: 'mars',
+                    title: `Perseverance · ${img.camera?.instrument || 'Mars 2020'}`,
+                    date: String(img.date_taken_utc || '').slice(0, 10),
+                    explanation: img.caption || `Sol ${img.sol || ''} on Mars captured by NASA's Perseverance rover.`,
+                    imageUrl,
+                  });
+                  gotMars = true;
+                }
+              }
+            } catch { /* fallback to NASA Images API */ }
+            if (!gotMars) {
+              try {
+                const r2 = await fetchTimeout(
+                  'https://images-api.nasa.gov/search?q=perseverance+mars+rover+surface&media_type=image&page_size=12',
+                  {},
+                  7000
+                );
+                if (r2.ok) {
+                  const j2 = await r2.json();
+                  const items = (j2?.collection?.items || []).filter((it) => it?.links?.[0]?.href);
+                  if (items.length) {
+                    const pick = items[Math.floor(Math.random() * Math.min(items.length, 8))];
+                    const meta = pick.data?.[0] || {};
+                    const imageUrl = await cacheRemoteImage(store, pick.links[0].href, 'nasa_mars_img');
+                    Object.assign(resObj, {
+                      mode: 'mars',
+                      title: String(meta.title || 'NASA Mars Rover').slice(0, 64),
+                      date: String(meta.date_created || '').slice(0, 10),
+                      explanation: String(meta.description || 'Captured on the surface of Mars by NASA.').slice(0, 700),
+                      imageUrl,
+                    });
+                  }
+                }
+              } catch { /* ignore */ }
+            }
+          } else {
+            const dateParam = out.date ? `&date=${encodeURIComponent(String(out.date))}` : '';
+            let gotApod = false;
+            try {
+              const res = await fetchTimeout(
+                `https://api.nasa.gov/planetary/apod?api_key=${encodeURIComponent(apiKey)}&thumbs=true${dateParam}`,
+                {},
+                6500
+              );
+              if (res.ok) {
+                const j = await res.json();
+                const rawImg = j.media_type === 'image' ? (j.url || j.hdurl) : (j.thumbnail_url || '');
+                const imageUrl = rawImg ? await cacheRemoteImage(store, rawImg, 'nasa_apod') : '';
+                if (imageUrl || j.title) {
+                  Object.assign(resObj, {
+                    mode: 'apod',
+                    title: String(j.title || 'NASA APOD'),
+                    date: String(j.date || ''),
+                    copyright: String(j.copyright || 'NASA'),
+                    explanation: String(j.explanation || '').slice(0, 700),
+                    imageUrl,
+                  });
+                  gotApod = true;
+                }
+              }
+            } catch { /* fallback to NASA Images CDN */ }
+            if (!gotApod) {
+              const q = String(out.query || 'james webb nebula galaxy').trim();
+              const r2 = await fetchTimeout(
+                `https://images-api.nasa.gov/search?q=${encodeURIComponent(q)}&media_type=image&page_size=12`,
+                {},
+                6500
               );
               if (r2.ok) {
                 const j2 = await r2.json();
-                const items = (j2?.collection?.items || []).filter((it) => it?.links?.[0]?.href);
-                if (items.length) {
-                  const pick = items[Math.floor(Math.random() * Math.min(items.length, 8))];
-                  const meta = pick.data?.[0] || {};
-                  const imageUrl = await cacheRemoteImage(store, pick.links[0].href, 'nasa_mars_img');
-                  Object.assign(out, {
-                    mode: 'mars',
-                    title: String(meta.title || 'NASA Mars Rover').slice(0, 64),
-                    date: String(meta.date_created || '').slice(0, 10),
-                    explanation: String(meta.description || 'Captured on the surface of Mars by NASA.').slice(0, 700),
+                const items = (j2?.collection?.items || []).filter((it) => it?.links?.[0]?.href && it?.data?.[0]?.title);
+                const pick = items[Math.floor(Math.random() * Math.min(items.length, 8))];
+                if (pick) {
+                  const d0 = pick.data[0];
+                  const imageUrl = await cacheRemoteImage(store, pick.links[0].href, 'nasa_img');
+                  Object.assign(resObj, {
+                    mode: 'apod',
+                    title: String(d0.title || 'NASA Space Imagery').slice(0, 72),
+                    date: String(d0.date_created || '').slice(0, 10),
+                    copyright: String(d0.center || 'NASA'),
+                    explanation: String(d0.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 700),
                     imageUrl,
                   });
                 }
               }
-            } catch { /* ignore */ }
-          }
-        } else {
-          const dateParam = out.date ? `&date=${encodeURIComponent(String(out.date))}` : '';
-          let gotApod = false;
-          try {
-            const res = await fetchTimeout(
-              `https://api.nasa.gov/planetary/apod?api_key=${encodeURIComponent(apiKey)}&thumbs=true${dateParam}`,
-              {},
-              6500
-            );
-            if (res.ok) {
-              const j = await res.json();
-              const rawImg = j.media_type === 'image' ? (j.url || j.hdurl) : (j.thumbnail_url || '');
-              const imageUrl = rawImg ? await cacheRemoteImage(store, rawImg, 'nasa_apod') : '';
-              if (imageUrl || j.title) {
-                Object.assign(out, {
-                  mode: 'apod',
-                  title: String(j.title || 'NASA APOD'),
-                  date: String(j.date || ''),
-                  copyright: String(j.copyright || 'NASA'),
-                  explanation: String(j.explanation || '').slice(0, 700),
-                  imageUrl,
-                });
-                gotApod = true;
-              }
-            }
-          } catch { /* fallback to NASA Images CDN */ }
-          if (!gotApod) {
-            const q = String(out.query || 'james webb nebula galaxy').trim();
-            const r2 = await fetchTimeout(
-              `https://images-api.nasa.gov/search?q=${encodeURIComponent(q)}&media_type=image&page_size=12`,
-              {},
-              6500
-            );
-            if (r2.ok) {
-              const j2 = await r2.json();
-              const items = (j2?.collection?.items || []).filter((it) => it?.links?.[0]?.href && it?.data?.[0]?.title);
-              const pick = items[Math.floor(Math.random() * Math.min(items.length, 8))];
-              if (pick) {
-                const d0 = pick.data[0];
-                const imageUrl = await cacheRemoteImage(store, pick.links[0].href, 'nasa_img');
-                Object.assign(out, {
-                  mode: 'apod',
-                  title: String(d0.title || 'NASA Space Imagery').slice(0, 72),
-                  date: String(d0.date_created || '').slice(0, 10),
-                  copyright: String(d0.center || 'NASA'),
-                  explanation: String(d0.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 700),
-                  imageUrl,
-                });
-              }
             }
           }
+        } catch {
+          // leave honest fallback
         }
-      } catch {
-        // leave honest fallback
-      }
+        return Object.keys(resObj).length ? resObj : null;
+      });
+      if (nasa) Object.assign(out, nasa);
     }
     return true;
   }

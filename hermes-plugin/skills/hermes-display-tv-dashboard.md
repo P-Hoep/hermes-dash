@@ -14,6 +14,7 @@ The shared edge-to-edge **Windows Live Tiles** TV wall (`mcp__hermes_display__*`
    - On `[APP DASHBOARD QUERY]` turns, respect the **hard zero-audio gate**: NEVER broadcast on Echo Dots, NEVER call `assist_satellite`, and NEVER send mobile notifications.
 
 2. **When Direct `mcp__hermes_display__*` Calls ARE Appropriate**:
+   - **Auto-Query Idle Scheduler (`/auto`)**: viewing, adding, updating, deleting, pausing/resuming, changing mode (`shuffle` / `sequential` / `timed`), or running scheduled idle dashboard queries via `get_auto_query_schedule`, `manage_auto_query_schedule`, and `run_auto_query_now`.
    - **Explicit display controls**: clearing/hiding the TV (`clear_display`), changing the theme/palette/dimming (`set_theme`), or restoring a previous scene (`restore_scene`).
    - **Targeted single-slot repair or tweak**: fixing or swapping a single slot via `update_panel_slot` (never rebuilding the whole wall with `set_panel`).
    - **Read-only live state inspection**: calling `get_display_state({ includeDataValues: true })` to read live Beszel/Router/Docker/Home Assistant/qBittorrent/Media feeds without touching the scene.

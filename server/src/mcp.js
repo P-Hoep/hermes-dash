@@ -2161,6 +2161,116 @@ export function createDisplayMcpServer(store, hooks = {}) {
     }
   );
 
+  server.tool(
+    'get_auto_query_schedule',
+    'Inspect the Hermes Display idle Auto-Query Scheduler (/auto): enabled state, mode (shuffle | sequential | timed), inactivity wait (idleMinutes), rotation interval (intervalMinutes), all scheduled queries with IDs/cadences/run counts, countdown to next auto-run, recent run history, and auto-tile API cache stats.',
+    {},
+    async () => {
+      if (!hooks.autoScheduler) {
+        throw new Error('Auto-query scheduler is not configured on this server.');
+      }
+      const snap = hooks.autoScheduler.getSnapshot();
+      const cache = hooks.apiCache ? hooks.apiCache.getStats() : null;
+      return okJson({ ok: true, ...snap, ...(cache ? { cache } : {}) });
+    }
+  );
+
+  server.tool(
+    'manage_auto_query_schedule',
+    'Add, edit, toggle, delete, or configure automatic idle queries on the Hermes Display Auto-Query Scheduler (/auto). Use this whenever the user asks to schedule recurring dashboard queries, add/remove items from the idle rotation, change shuffle vs sequential vs timed mode, adjust idle/interval minutes, or pause/resume auto-queries.',
+    {
+      action: z
+        .enum(['configure', 'add', 'update', 'delete', 'reset_defaults'])
+        .describe('Action to perform on the auto-query schedule'),
+      // For action="configure"
+      enabled: z.boolean().optional().describe('Enable or pause the auto-query scheduler (for configure) or enable/disable a specific query (for add/update)'),
+      mode: z.enum(['shuffle', 'sequential', 'timed']).optional().describe('Rotation mode: shuffle (random non-repeating), sequential (in order), or timed (per-query everyMinutes)'),
+      idleMinutes: z.number().int().min(1).max(240).optional().describe('Minutes of user inactivity before automatic queries begin'),
+      intervalMinutes: z.number().int().min(1).max(240).optional().describe('Minutes between automatic queries in shuffle/sequential mode'),
+      requireActiveViewer: z.boolean().optional().describe('Only run automatic queries when at least one TV/browser viewer is connected'),
+      // For action="add" | "update" | "delete"
+      id: z.string().optional().describe('Query ID (required for update/delete; call get_auto_query_schedule first to find IDs)'),
+      label: z.string().max(80).optional().describe('Short display label for the scheduled query'),
+      category: z.string().max(32).optional().describe('Short category tag (e.g. Local, Homelab, Sports, News, Media, Science)'),
+      query: z.string().max(1000).optional().describe('Natural-language query that Hermes will run automatically to refresh the TV tiles'),
+      everyMinutes: z.number().int().min(1).max(1440).optional().describe('Per-query cadence in minutes (used in timed mode; default 15)'),
+    },
+    async (args) => {
+      const sched = hooks.autoScheduler;
+      if (!sched) throw new Error('Auto-query scheduler is not configured on this server.');
+
+      if (args.action === 'configure') {
+        const snap = sched.updateConfig({
+          ...(args.enabled !== undefined ? { enabled: args.enabled } : {}),
+          ...(args.mode !== undefined ? { mode: args.mode } : {}),
+          ...(args.idleMinutes !== undefined ? { idleMinutes: args.idleMinutes } : {}),
+          ...(args.intervalMinutes !== undefined ? { intervalMinutes: args.intervalMinutes } : {}),
+          ...(args.requireActiveViewer !== undefined ? { requireActiveViewer: args.requireActiveViewer } : {}),
+        });
+        return okJson({ ok: true, action: 'configure', config: snap.config, status: snap.status });
+      }
+      if (args.action === 'add') {
+        if (!args.query || !args.query.trim()) {
+          throw new Error('action="add" requires a non-empty query string.');
+        }
+        const item = sched.addQuery({
+          label: args.label,
+          category: args.category,
+          query: args.query,
+          everyMinutes: args.everyMinutes,
+          enabled: args.enabled,
+        });
+        return okJson({ ok: true, action: 'add', item, totalQueries: sched.config.queries.length });
+      }
+      if (args.action === 'update') {
+        if (!args.id) throw new Error('action="update" requires id.');
+        const item = sched.updateQuery(args.id, {
+          ...(args.label !== undefined ? { label: args.label } : {}),
+          ...(args.category !== undefined ? { category: args.category } : {}),
+          ...(args.query !== undefined ? { query: args.query } : {}),
+          ...(args.everyMinutes !== undefined ? { everyMinutes: args.everyMinutes } : {}),
+          ...(args.enabled !== undefined ? { enabled: args.enabled } : {}),
+        });
+        if (!item) throw new Error(`Scheduled query "${args.id}" not found.`);
+        return okJson({ ok: true, action: 'update', item });
+      }
+      if (args.action === 'delete') {
+        if (!args.id) throw new Error('action="delete" requires id.');
+        const deleted = sched.deleteQuery(args.id);
+        if (!deleted) throw new Error(`Scheduled query "${args.id}" not found.`);
+        return okJson({ ok: true, action: 'delete', id: args.id, totalQueries: sched.config.queries.length });
+      }
+      if (args.action === 'reset_defaults') {
+        const snap = sched.resetDefaults();
+        return okJson({ ok: true, action: 'reset_defaults', totalQueries: snap.config.queries.length });
+      }
+      throw new Error(`Unsupported action: ${args.action}`);
+    }
+  );
+
+  server.tool(
+    'run_auto_query_now',
+    'Trigger a scheduled auto-query immediately on the Hermes Display Auto-Query Scheduler (/auto). Pass an optional query id, or omit id to run the next query in the active rotation.',
+    {
+      id: z.string().optional().describe('Optional scheduled query ID to run immediately; omit to run the next scheduled query'),
+    },
+    async ({ id }) => {
+      const sched = hooks.autoScheduler;
+      if (!sched) throw new Error('Auto-query scheduler is not configured on this server.');
+      const target = id
+        ? sched.config.queries.find((q) => q.id === id)
+        : sched.config.queries.find((q) => q.enabled);
+      if (!target) throw new Error(id ? `Scheduled query "${id}" not found.` : 'No enabled queries available.');
+      if (sched.isAutoJobActive() || (typeof sched.isHermesJobRunning === 'function' && sched.isHermesJobRunning())) {
+        return okJson({ ok: false, error: 'A Hermes query is already running.' });
+      }
+      sched.runQueryNow(id || null, 'mcp-now').catch((err) => {
+        console.warn('[auto-scheduler] mcp run failed:', err.message);
+      });
+      return okJson({ ok: true, started: true, queryId: target.id, label: target.label, query: target.query });
+    }
+  );
+
   return server;
 }
 

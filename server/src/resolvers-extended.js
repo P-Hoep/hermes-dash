@@ -2,6 +2,8 @@
 // auto-joke-tile, auto-aqi-pollen-tile, auto-flight-radar-tile,
 // auto-art-museum-tile, auto-hackernews-tile, auto-country-tile, auto-github-repo-tile
 
+import { apiCache, CACHE_TTL } from './api-cache.js';
+
 const UA = 'HermesDisplay/1.0 (+https://github.com/P-Hoep/hermes-dash)';
 
 async function fetchTimeout(url, options = {}, timeoutMs = 8000) {
@@ -223,17 +225,20 @@ export async function fetchArtMuseum(store, cacheRemoteImage, opts = {}) {
   const query = String(opts.query || opts.artist || opts.topic || '').trim();
   const terms = query || ['impressionism', 'landscape', 'ukiyo-e', 'starry', 'ocean', 'monet', 'hokusai', 'rembrandt'][Math.floor(Math.random() * 8)];
 
-  // Try Art Institute of Chicago first (reliable IIIF images)
+  // Try Art Institute of Chicago first (reliable IIIF images) — cache search candidate list for 30m
   try {
-    const url = `https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(terms)}&fields=id,title,artist_display,date_display,medium_display,place_of_origin,image_id&limit=10`;
-    const res = await fetchTimeout(url, {}, 8000);
-    if (res.ok) {
+    const candidates = await apiCache.wrap('art-aic-search', terms, CACHE_TTL.ART_MUSEUM, async () => {
+      const url = `https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(terms)}&fields=id,title,artist_display,date_display,medium_display,place_of_origin,image_id&limit=10`;
+      const res = await fetchTimeout(url, {}, 8000);
+      if (!res.ok) return [];
       const j = await res.json();
-      const candidates = (j.data || []).filter((a) => a.image_id);
+      return (j.data || []).filter((a) => a.image_id);
+    });
+    if (Array.isArray(candidates) && candidates.length) {
       const pick = candidates[Math.floor(Math.random() * Math.min(candidates.length, 5))];
       if (pick) {
         const imgSrc = `https://www.artic.edu/iiif/2/${pick.image_id}/full/843,/0/default.jpg`;
-        const cached = await cacheRemoteImage(store, imgSrc, 'art-aic');
+        const cached = await apiCache.wrap('art-img', imgSrc, CACHE_TTL.ART_MUSEUM, () => cacheRemoteImage(store, imgSrc, 'art-aic'));
         if (cached) {
           return {
             title: String(pick.title || 'Untitled').slice(0, 72),
@@ -503,14 +508,17 @@ export async function resolveExtendedAutoTiles(store, helpers, slug, out) {
   }
   if (slug === 'auto-aqi-pollen-tile') {
     if (out.aqi === undefined) {
-      const a = await fetchAirQuality(geocodeAddress, out);
+      const loc = String(out.location || out.city || process.env.HERMES_DISPLAY_LOCATION || 'Minneapolis, MN').trim();
+      const a = await apiCache.wrap('aqi', loc, CACHE_TTL.AQI, () => fetchAirQuality(geocodeAddress, out));
       if (a) Object.assign(out, a);
     }
     return true;
   }
   if (slug === 'auto-flight-radar-tile') {
     if (!Array.isArray(out.flights)) {
-      const f = await fetchFlightRadar(geocodeAddress, out);
+      const loc = String(out.location || out.city || process.env.HERMES_DISPLAY_LOCATION || 'Minneapolis, MN').trim();
+      const key = `${loc}|${Number(out.radiusKm) || 110}`;
+      const f = await apiCache.wrap('flights', key, CACHE_TTL.FLIGHTS, () => fetchFlightRadar(geocodeAddress, out));
       if (f) Object.assign(out, f);
     }
     return true;
@@ -524,21 +532,24 @@ export async function resolveExtendedAutoTiles(store, helpers, slug, out) {
   }
   if (slug === 'auto-hackernews-tile') {
     if (!Array.isArray(out.stories)) {
-      const hn = await fetchHackerNews(out);
+      const key = `${out.feed || 'top'}|${out.query || out.topic || ''}|${out.count || out.limit || 6}`;
+      const hn = await apiCache.wrap('hackernews', key, CACHE_TTL.HACKERNEWS, () => fetchHackerNews(out));
       if (hn) Object.assign(out, hn);
     }
     return true;
   }
   if (slug === 'auto-country-tile') {
     if (!out.capital && !out.population) {
-      const c = await fetchCountryInfo(store, cacheRemoteImage, out);
+      const key = String(out.country || out.name || out.query || 'Japan');
+      const c = await apiCache.wrap('country', key, CACHE_TTL.COUNTRY, () => fetchCountryInfo(store, cacheRemoteImage, out));
       if (c) Object.assign(out, c);
     }
     return true;
   }
   if (slug === 'auto-github-repo-tile') {
     if (!out.stars && !out.fullName) {
-      const g = await fetchGitHubRepo(out);
+      const key = String(out.repo || out.repository || out.query || 'torvalds/linux');
+      const g = await apiCache.wrap('github', key, CACHE_TTL.GITHUB, () => fetchGitHubRepo(out));
       if (g) Object.assign(out, g);
     }
     return true;
