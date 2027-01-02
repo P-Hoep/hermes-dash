@@ -1859,3 +1859,30 @@ html.ascii-ui .hd-ascii-sublabel {
   border: 1px solid rgba(0, 0, 0, 0.45);
   flex-shrink: 0;
 }
+.hd-lut-panel {
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid #f59e0b;
+}
+html.ascii-ui .hd-lut-panel {
+  background: var(--ascii-panel);
+  border: 1px solid var(--ascii-border);
+  border-left: 3px solid var(--ascii-primary);
+}
+.hd-lut-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+.hd-lut-intensity-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.hd-lut-intensity-row.is-dimmed {
+  opacity: 0.45;
+}

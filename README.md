@@ -91,6 +91,18 @@ Global or per-device color profiles that overlay the entire wall and always win 
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/theme-grayscale.jpg" width="150" alt="Grayscale theme layer"> | <img src="docs/screenshots/theme-invert.jpg" width="150" alt="Inverted theme layer"> | <img src="docs/screenshots/theme-grayscale-invert.jpg" width="150" alt="Grayscale Invert theme layer"> | <img src="docs/screenshots/theme-muted-matte.jpg" width="150" alt="Soft Matte theme layer"> | <img src="docs/screenshots/theme-high-contrast.jpg" width="150" alt="High Contrast theme layer"> |
 
+### Cinematic & Retro LUT Filters (Client-Side Only)
+
+Hardware-accelerated per-device SVG `<feColorMatrix>` + 1D `<feComponentTransfer>` LUT color grading toggled via **Settings (`S`) → This Device** or hotkey **`L`**, with a live **`0–100%` Intensity** slider that stacks cleanly with Color Profiles and AsciiFin CRT without affecting other devices:
+
+| Teal & Orange | Kodak Portra | Fuji Velvia | CineStill 800T | Neon Noir | Silver Noir |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/lut-teal-orange.jpg" width="150" alt="Teal and Orange LUT"> | <img src="docs/screenshots/lut-kodak-portra.jpg" width="150" alt="Kodak Portra LUT"> | <img src="docs/screenshots/lut-fuji-velvia.jpg" width="150" alt="Fuji Velvia LUT"> | <img src="docs/screenshots/lut-cinestill-800t.jpg" width="150" alt="CineStill 800T LUT"> | <img src="docs/screenshots/lut-blade-runner.jpg" width="150" alt="Neon Noir LUT"> | <img src="docs/screenshots/lut-noir-silver.jpg" width="150" alt="Silver Noir LUT"> |
+
+| Bleach Bypass | Kodachrome 64 | Game Boy DMG | Synthwave 84 | Aerochrome IR | Warm E-Ink |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/lut-bleach-bypass.jpg" width="150" alt="Bleach Bypass LUT"> | <img src="docs/screenshots/lut-kodachrome-64.jpg" width="150" alt="Kodachrome 64 LUT"> | <img src="docs/screenshots/lut-gameboy-dmg.jpg" width="150" alt="Game Boy DMG LUT"> | <img src="docs/screenshots/lut-vaporwave.jpg" width="150" alt="Synthwave 84 LUT"> | <img src="docs/screenshots/lut-infrared-aero.jpg" width="150" alt="Aerochrome IR LUT"> | <img src="docs/screenshots/lut-e-ink-paper.jpg" width="150" alt="Warm E-Ink LUT"> |
+
 ### AsciiFin CRT Terminal UI (Client-Side Only)
 
 Per-device CRT console skin toggled via **Settings (`S`) → This Device**, the **`>_`** button in the bottom-right status pill, or hotkey **`T`** (press **`C`** while active to cycle all 5 phosphor color profiles). Stored solely in `localStorage` so each browser/TV can run terminal mode independently — restyling the shell, modals, native tiles, charts, thinking animations, and sandboxed HTML Live Tiles in place while keeping photos, maps, QR codes, and pixel art clear:

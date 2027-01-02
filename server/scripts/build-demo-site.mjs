@@ -22,7 +22,7 @@ fs.rmSync(DEMO_DIR, { recursive: true, force: true });
 fs.mkdirSync(path.join(DEMO_DIR, 'app'), { recursive: true });
 fs.mkdirSync(DEMO_SHOT_DIR, { recursive: true });
 
-for (const rel of ['favicon.svg', 'app/styles.css', 'app/renderer.js', 'app/controls.js', 'app/asciifin-ui.js', 'app/life.js', 'app/thinking.js', 'app/thinking-native.js']) {
+for (const rel of ['favicon.svg', 'app/styles.css', 'app/renderer.js', 'app/controls.js', 'app/asciifin-ui.js', 'app/lut-filters.js', 'app/life.js', 'app/thinking.js', 'app/thinking-native.js']) {
   const src = path.join(PUBLIC_DIR, rel);
   if (fs.existsSync(src)) {
     fs.copyFileSync(src, path.join(DEMO_DIR, rel));
@@ -1239,9 +1239,24 @@ const ASCII_LABELS = {
   'asciifin-mono.jpg': ['Monochrome CRT', 'Crisp white-on-black terminal (#F2F2F2 / #C0C0C0)'],
   'asciifin-settings.jpg': ['This Device Settings', 'Client-side toggle, 5 color profiles & CRT scanline switch'],
 };
+const LUT_LABELS = {
+  'lut-teal-orange.jpg': ['Teal & Orange', 'Blockbuster cinema split-tone'],
+  'lut-kodak-portra.jpg': ['Kodak Portra', 'Warm editorial 35mm film'],
+  'lut-fuji-velvia.jpg': ['Fuji Velvia', 'Vivid slide film punch'],
+  'lut-cinestill-800t.jpg': ['CineStill 800T', 'Tungsten night cinema stock'],
+  'lut-blade-runner.jpg': ['Neon Noir', 'Cyberpunk cyan & rose cinema'],
+  'lut-noir-silver.jpg': ['Silver Noir', '1940s silver-gelatin B&W'],
+  'lut-bleach-bypass.jpg': ['Bleach Bypass', 'Gritty metallic silver retention'],
+  'lut-kodachrome-64.jpg': ['Kodachrome 64', '1970s warm archival slide'],
+  'lut-gameboy-dmg.jpg': ['Game Boy DMG', '4-shade olive Dot Matrix LCD'],
+  'lut-vaporwave.jpg': ['Synthwave 84', 'Retro violet / pink / cyan duotone'],
+  'lut-infrared-aero.jpg': ['Aerochrome IR', 'False-color infrared channel swap'],
+  'lut-e-ink-paper.jpg': ['Warm E-Ink', 'Low-glare warm newsprint curve'],
+};
 const escAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const boardFiles = screenshotFiles.filter((f) => !f.startsWith('effect-') && !f.startsWith('theme-') && !f.startsWith('asciifin-'));
+const boardFiles = screenshotFiles.filter((f) => !f.startsWith('effect-') && !f.startsWith('theme-') && !f.startsWith('asciifin-') && !f.startsWith('lut-'));
 const asciiFiles = screenshotFiles.filter((f) => f.startsWith('asciifin-'));
+const lutFiles = screenshotFiles.filter((f) => f.startsWith('lut-'));
 const effectFiles = screenshotFiles.filter((f) => f.startsWith('effect-'));
 const themeFiles = screenshotFiles.filter((f) => f.startsWith('theme-'));
 const shotCard = (file, title, description = '', small = false) =>
@@ -1260,6 +1275,10 @@ const effectCards = effectFiles.map((file) =>
 const themeCards = themeFiles.map((file) =>
   shotCard(file, THEME_LABELS[file] || file.replace(/^theme-|\.jpg$/g, '').replace(/[-_]+/g, ' '), 'Global / per-device color profile')
 ).join('\n');
+const lutCards = lutFiles.map((file) => {
+  const meta = LUT_LABELS[file] || [file.replace(/^lut-|\.jpg$/g, '').replace(/[-_]+/g, ' '), 'Per-device SVG LUT color grade'];
+  return shotCard(file, meta[0], meta[1]);
+}).join('\n');
 
 const catalogTiles = [...artifactList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 const catalogCards = catalogTiles.map((t) => {
@@ -1352,6 +1371,11 @@ ${effectCards}
     <p class="lead">Whole-wall color profile layers applied globally by Hermes or per device, always overriding the global palette: monochrome, inversion, sepia/amber, night vision, cool nordic, vivid cyber, matte and phosphor green.</p>
     <section class="shots small">
 ${themeCards}
+    </section>
+    <h2>Cinematic &amp; Retro LUT Filters (Per-Device Only)</h2>
+    <p class="lead">Hardware-accelerated SVG color-matrix &amp; tone-curve LUT filters stored per device in <code>localStorage</code> via <strong>Settings (S) → This Device</strong> or hotkey <code>L</code>, with an adjustable <code>0–100%</code> intensity slider that stacks cleanly with Color Profiles and AsciiFin CRT.</p>
+    <section class="shots small">
+${lutCards}
     </section>
     <h2>Tile Catalog</h2>
     <div class="toolbar">

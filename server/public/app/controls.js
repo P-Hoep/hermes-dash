@@ -1,5 +1,6 @@
 import { options as thinkingOptions, palettes, speed } from './thinking.js';
 import { VALID_ASCII_THEMES, applyAsciiDocumentState } from './asciifin-ui.js?v=2';
+import { VALID_LUT_FILTERS, clampLutIntensity, applyLutFilterState } from './lut-filters.js?v=4';
 // Hermes Display — Interactive Controls:
 // 1) Local Per-Device Display Overrides (Day/Night, Dimmer, Grayscale/Inverted CSS filters)
 // 2) Global Settings Modal (Tiles Enable/Disable + Live Preview + Bot-Made Delete, Bot Prompt & Voice Profile)
@@ -34,6 +35,8 @@ export function loadLocalPrefs() {
       asciiUi: Boolean(raw.asciiUi),
       asciiTheme: VALID_ASCII_THEMES.includes(raw.asciiTheme) ? raw.asciiTheme : 'phosphor',
       asciiScanlines: raw.asciiScanlines !== false,
+      lutFilter: VALID_LUT_FILTERS.includes(raw.lutFilter) ? raw.lutFilter : 'none',
+      lutIntensity: clampLutIntensity(raw.lutIntensity ?? 100),
     };
   } catch {
     return {
@@ -45,6 +48,8 @@ export function loadLocalPrefs() {
       asciiUi: false,
       asciiTheme: 'phosphor',
       asciiScanlines: true,
+      lutFilter: 'none',
+      lutIntensity: 100,
     };
   }
 }
@@ -76,6 +81,7 @@ export function applyLocalVisualFilters(prefs, globalTheme = null) {
   if (dimLayer) {
     dimLayer.style.opacity = String((Number(prefs?.dim) || 0) / 100);
   }
+  applyLutFilterState(prefs);
   const asciiState = applyAsciiDocumentState(prefs);
   const asciiBtn = document.getElementById('ascii-ui-btn');
   if (asciiBtn) {
@@ -1052,8 +1058,24 @@ export function initDisplayControls({
     if (localCssInp && document.activeElement !== localCssInp) {
       localCssInp.value = localPrefs.customCss || '';
     }
+    const lutId = VALID_LUT_FILTERS.includes(localPrefs.lutFilter) ? localPrefs.lutFilter : 'none';
+    const lutInt = clampLutIntensity(localPrefs.lutIntensity ?? 100);
+    document.querySelectorAll('#local-lut-group .hd-seg').forEach((b) => {
+      b.classList.toggle('active', b.dataset.localLut === lutId);
+    });
+    const lutRange = document.getElementById('local-lut-intensity');
+    const lutVal = document.getElementById('local-lut-intensity-val');
+    if (lutRange) lutRange.value = String(lutInt);
+    if (lutVal) lutVal.textContent = `${lutInt}%`;
+    document.getElementById('local-lut-intensity-row')?.classList.toggle('is-dimmed', lutId === 'none');
     const asciiOn = Boolean(localPrefs.asciiUi);
-    document.querySelectorAll('#local-ascii-toggle .hd-seg').forEach((b) => {
+    document.querySelectorAll('#local-lut-group .hd-seg').forEach((b) => {
+    b.addEventListener('click', () => updateLocalPrefs({ lutFilter: b.dataset.localLut || 'none' }));
+  });
+  document.getElementById('local-lut-intensity')?.addEventListener('input', (e) => {
+    updateLocalPrefs({ lutIntensity: clampLutIntensity(e.target.value) });
+  });
+  document.querySelectorAll('#local-ascii-toggle .hd-seg').forEach((b) => {
       b.classList.toggle('active', b.dataset.localAscii === (asciiOn ? 'on' : 'off'));
     });
     document.querySelectorAll('#local-ascii-theme-group .hd-seg').forEach((b) => {
@@ -1089,6 +1111,12 @@ export function initDisplayControls({
     const val = document.getElementById('local-custom-css-input')?.value || '';
     updateLocalPrefs({ customCss: val.slice(0, 16384) });
   });
+  document.querySelectorAll('#local-lut-group .hd-seg').forEach((b) => {
+    b.addEventListener('click', () => updateLocalPrefs({ lutFilter: b.dataset.localLut || 'none' }));
+  });
+  document.getElementById('local-lut-intensity')?.addEventListener('input', (e) => {
+    updateLocalPrefs({ lutIntensity: clampLutIntensity(e.target.value) });
+  });
   document.querySelectorAll('#local-ascii-toggle .hd-seg').forEach((b) => {
     b.addEventListener('click', () => updateLocalPrefs({ asciiUi: b.dataset.localAscii === 'on' }));
   });
@@ -1111,6 +1139,8 @@ export function initDisplayControls({
       asciiUi: false,
       asciiTheme: 'phosphor',
       asciiScanlines: true,
+      lutFilter: 'none',
+      lutIntensity: 100,
     });
   });
 
@@ -1197,6 +1227,14 @@ export function initDisplayControls({
       const idx = VALID_ASCII_THEMES.indexOf(localPrefs.asciiTheme || 'phosphor');
       const nextTheme = VALID_ASCII_THEMES[(idx + 1) % VALID_ASCII_THEMES.length];
       updateLocalPrefs({ asciiTheme: nextTheme });
+      return;
+    }
+
+    if (e.key.toLowerCase() === 'l' && !isAnyModalOpen()) {
+      e.preventDefault();
+      const idx = VALID_LUT_FILTERS.indexOf(localPrefs.lutFilter || 'none');
+      const nextLut = VALID_LUT_FILTERS[(idx + 1) % VALID_LUT_FILTERS.length];
+      updateLocalPrefs({ lutFilter: nextLut });
       return;
     }
 

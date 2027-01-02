@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Hermes Display — Interactive Live Tiles Demo</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/app/styles.css?v=28">
+  <link rel="stylesheet" href="/app/styles.css?v=30">
 </head>
 <body class="theme-dark">
   <div id="app-root">
@@ -311,6 +311,30 @@
           </div>
         </div>
 
+        <div class="hd-form-group hd-lut-panel">
+          <label>Cinematic &amp; Retro LUT Filters (This Device Only — Press L to cycle)</label>
+          <p class="hd-muted">Hardware-accelerated color-matrix &amp; tone-curve LUT grading applied to the live display on this device only. Stacks cleanly with Color Profiles and AsciiFin CRT.</p>
+          <div class="hd-seg-group" id="local-lut-group">
+            <button type="button" class="hd-seg" data-local-lut="none">Off (Natural)</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="teal-orange"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#0891b2,#f97316)"></i>Teal &amp; Orange</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="kodak-portra"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#d6a87c,#7ca6b8)"></i>Kodak Portra</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="fuji-velvia"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#059669,#2563eb,#db2777)"></i>Fuji Velvia</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="cinestill-800t"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#0e7490,#ef4444)"></i>CineStill 800T</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="blade-runner"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#06b6d4,#f43f5e)"></i>Neon Noir</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="noir-silver"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#020617,#f8fafc)"></i>Silver Noir</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="bleach-bypass"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#1e293b,#cbd5e1)"></i>Bleach Bypass</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="kodachrome-64"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#991b1b,#fde68a)"></i>Kodachrome 64</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="gameboy-dmg"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#0f380f,#9bbc0f)"></i>Game Boy DMG</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="vaporwave"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#3b0764,#ec4899,#22d3ee)"></i>Synthwave 84</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="infrared-aero"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#1d4ed8,#e11d48)"></i>Aerochrome IR</button>
+            <button type="button" class="hd-seg hd-ascii-swatch-btn" data-local-lut="e-ink-paper"><i class="hd-lut-swatch" style="background:linear-gradient(135deg,#292524,#f5f0e6)"></i>Warm E-Ink</button>
+          </div>
+          <div class="hd-lut-intensity-row" id="local-lut-intensity-row">
+            <label for="local-lut-intensity" style="margin:0;font-size:12.5px;">LUT Intensity: <strong id="local-lut-intensity-val">100%</strong></label>
+            <input id="local-lut-intensity" type="range" min="0" max="100" step="5" value="100" />
+          </div>
+        </div>
+
         <div class="hd-form-group hd-ascii-panel">
           <label>AsciiFin CRT Terminal UI (This Device Only — Client Override)</label>
           <p class="hd-muted">Applies the AsciiFin pitch-black phosphor terminal aesthetic, sharp borders, monospace typography, glowing focus frames, and CRT scanlines to this browser/TV only.</p>
@@ -349,6 +373,6 @@
 
   <script src="/app/demo-data.js"></script>
   <script src="/app/demo-shim.js"></script>
-  <script type="module" src="/app/renderer.js?v=44"></script>
+  <script type="module" src="/app/renderer.js?v=48"></script>
 </body>
 </html>
