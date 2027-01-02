@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Hermes Display</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/app/styles.css?v=26">
+  <link rel="stylesheet" href="/app/styles.css?v=27">
 </head>
 <body class="theme-dark">
   <div id="app-root">
@@ -53,6 +53,7 @@
       <button id="ask-btn" class="pill-btn" title="Ask Hermes silently (/)">💬</button>
       <button id="settings-btn" class="pill-btn" title="Display Settings (S)">⚙</button>
       <button id="fullscreen-btn" class="pill-btn" title="Fullscreen">⛶</button>
+      <button id="ascii-ui-btn" class="pill-btn" title="Toggle AsciiFin Terminal UI (T)" aria-pressed="false">&gt;_</button>
       <button id="logout-btn" class="pill-btn" title="Sign out">⏻</button>
     </div>
   </div>
@@ -310,6 +311,28 @@
           </div>
         </div>
 
+        <div class="hd-form-group hd-ascii-panel">
+          <label>AsciiFin CRT Terminal UI (This Device Only — Client Override)</label>
+          <p class="hd-muted">Applies the AsciiFin pitch-black phosphor terminal aesthetic, sharp borders, monospace typography, glowing focus frames, and CRT scanlines to this browser/TV only.</p>
+          <div class="hd-seg-group" id="local-ascii-toggle">
+            <button type="button" class="hd-seg" data-local-ascii="off">Off (Standard)</button>
+            <button type="button" class="hd-seg" data-local-ascii="on">On (CRT Terminal)</button>
+          </div>
+          <div class="hd-ascii-subrow" id="local-ascii-options">
+            <div class="hd-seg-group" id="local-ascii-theme-group">
+              <button type="button" class="hd-seg" data-local-ascii-theme="phosphor">Phosphor Green</button>
+              <button type="button" class="hd-seg" data-local-ascii-theme="matrix">Matrix</button>
+              <button type="button" class="hd-seg" data-local-ascii-theme="amber">Amber CRT</button>
+              <button type="button" class="hd-seg" data-local-ascii-theme="cyan">Cyber Cyan</button>
+              <button type="button" class="hd-seg" data-local-ascii-theme="mono">Mono CRT</button>
+            </div>
+            <div class="hd-seg-group" id="local-ascii-scanlines-group">
+              <button type="button" class="hd-seg" data-local-ascii-scanlines="on">CRT Scanlines: On</button>
+              <button type="button" class="hd-seg" data-local-ascii-scanlines="off">CRT Scanlines: Off</button>
+            </div>
+          </div>
+        </div>
+
         <div class="hd-form-group">
           <label for="local-custom-css-input">Local Custom CSS Override (This Device Always Wins)</label>
           <textarea id="local-custom-css-input" rows="3" style="font-family:monospace;font-size:12.5px;" placeholder=":root { --bg: #000000; --tile-gap: 6px; }"></textarea>
@@ -323,6 +346,6 @@
     </div>
   </div>
 
-  <script type="module" src="/app/renderer.js?v=41"></script>
+  <script type="module" src="/app/renderer.js?v=42"></script>
 </body>
 </html>

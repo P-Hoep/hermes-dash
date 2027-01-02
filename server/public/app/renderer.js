@@ -2,7 +2,8 @@ import {options as thinkingOptions, switchboard} from './thinking.js?v=2';
 import life from './life.js?v=30';
 import { createNativeThinkingAnimation } from './thinking-native.js?v=1';
 // Hermes Display Web Renderer — real-time, composable, sandboxed visual surface
-import { initDisplayControls, applyLocalVisualFilters } from './controls.js?v=28';
+import { initDisplayControls, applyLocalVisualFilters } from './controls.js?v=29';
+import { buildAsciiTileOverrideCss, getAsciiPalette } from './asciifin-ui.js?v=1';
 
 const appRoot = document.getElementById('app-root');
 const bgImageLayer = document.getElementById('bg-image-layer');
@@ -206,7 +207,14 @@ function drawChart(canvas, payload, props = {}) {
 
   const dataObj = typeof payload === 'object' && payload ? payload : {};
   const chartType = (props.chartType || dataObj.chartType || dataObj.type || 'bar').toLowerCase();
-  const palette = ['#7c5cff', '#22d3ee', '#34d399', '#fbbf24', '#fb7185', '#a78bfa'];
+  const isAscii = document.documentElement.classList.contains('ascii-ui');
+  const asciiPal = isAscii ? getAsciiPalette(document.documentElement.dataset.asciiTheme) : null;
+  const palette = asciiPal ? asciiPal.chart : ['#7c5cff', '#22d3ee', '#34d399', '#fbbf24', '#fb7185', '#a78bfa'];
+  const chartFont = isAscii ? '"JetBrains Mono", ui-monospace, Menlo, monospace' : '-apple-system, sans-serif';
+  const chartText = asciiPal ? asciiPal.text : '#f8fafc';
+  const chartMuted = asciiPal ? asciiPal.dim : '#94a3b8';
+  const chartGrid = asciiPal ? asciiPal.border : 'rgba(148,163,184,0.16)';
+  const chartBg = asciiPal ? asciiPal.panel : '#0f1424';
 
   if (chartType === 'gauge') {
     const val = Number(dataObj.value ?? 0);
@@ -230,14 +238,14 @@ function drawChart(canvas, payload, props = {}) {
     ctx.arc(cx, cy, r, Math.PI * 0.8, Math.PI * 0.8 + Math.PI * 1.4 * pct);
     ctx.stroke();
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = `700 ${Math.round(r * 0.42)}px -apple-system, sans-serif`;
+    ctx.fillStyle = chartText;
+    ctx.font = `700 ${Math.round(r * 0.42)}px ${chartFont}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(dataObj.displayValue ?? `${Math.round(pct * 100)}%`, cx, cy - 4);
     if (dataObj.label) {
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = `500 ${Math.round(r * 0.18)}px -apple-system, sans-serif`;
+      ctx.fillStyle = chartMuted;
+      ctx.font = `500 ${Math.round(r * 0.18)}px ${chartFont}`;
       ctx.fillText(String(dataObj.label), cx, cy + r * 0.38);
     }
     return;
@@ -272,7 +280,7 @@ function drawChart(canvas, payload, props = {}) {
       start += slice;
     });
     if (chartType === 'donut') {
-      ctx.fillStyle = '#0f1424';
+      ctx.fillStyle = chartBg;
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.56, 0, Math.PI * 2);
       ctx.fill();
@@ -283,8 +291,8 @@ function drawChart(canvas, payload, props = {}) {
       const ly = h * 0.2 + i * 28;
       ctx.fillStyle = palette[i % palette.length];
       ctx.fillRect(lx, ly - 9, 12, 12);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = '500 14px -apple-system, sans-serif';
+      ctx.fillStyle = chartText;
+      ctx.font = `500 14px ${chartFont}`;
       ctx.textAlign = 'left';
       ctx.fillText(`${labels[i] ?? `Item ${i + 1}`} (${v})`, lx + 20, ly + 2);
     });
@@ -304,9 +312,9 @@ function drawChart(canvas, payload, props = {}) {
   const plotH = h - padT - padB;
 
   // Grid lines
-  ctx.strokeStyle = 'rgba(148,163,184,0.16)';
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '500 12px -apple-system, sans-serif';
+  ctx.strokeStyle = chartGrid;
+  ctx.fillStyle = chartMuted;
+  ctx.font = `500 12px ${chartFont}`;
   ctx.textAlign = 'right';
   for (let i = 0; i <= 4; i++) {
     const y = padT + (plotH * i) / 4;
@@ -370,7 +378,7 @@ function drawChart(canvas, payload, props = {}) {
   }
 
   // X labels
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = chartMuted;
   ctx.textAlign = 'center';
   labels.forEach((lbl, i) => {
     const x =
@@ -454,6 +462,8 @@ function buildSandboxedSrcdoc(content, initialData) {
     window.addEventListener('unhandledrejection', reportTileFailure);
   </script>`;
   const safeDataJson = JSON.stringify(absolutizeAssetUrls(initialData || {})).replace(/</g, '\\u003c');
+  const initialClientUiCss = String(initialData?.__theme?.tileOverrideCss || '').replace(/<\/style>/gi, '<\\/style>');
+  const syncClientUiJs = `function __syncClientUiCss(d){var css=String((d&&d.__theme&&d.__theme.tileOverrideCss)||'');var el=document.getElementById('hermes-client-ui-css');if(!el){el=document.createElement('style');el.id='hermes-client-ui-css';(document.head||document.documentElement).appendChild(el);}if(el.textContent!==css)el.textContent=css;}`;
 
   // Strict CSP blocks connections back to privileged APIs while allowing self-contained canvas/SVG/JS/inline styles
   const csp =
@@ -462,7 +472,7 @@ function buildSandboxedSrcdoc(content, initialData) {
   if (/<!doctype\s+html|<html[\s>]/i.test(html)) {
     return html.replace(
       /<head([^>]*)>/i,
-      `<head$1><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${css}</style>${monitor}<script>window.HERMES_DATA=${safeDataJson};window.addEventListener('message',e=>{if(e.data&&e.data.type==='hermes:data'){window.HERMES_DATA=e.data.data||{};window.dispatchEvent(new CustomEvent('hermes:data',{detail:window.HERMES_DATA}));}});</script>`
+      `<head$1><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${css}</style><style id="hermes-client-ui-css">${initialClientUiCss}</style>${monitor}<script>${syncClientUiJs}window.HERMES_DATA=${safeDataJson};__syncClientUiCss(window.HERMES_DATA);window.addEventListener('message',e=>{if(e.data&&e.data.type==='hermes:data'){window.HERMES_DATA=e.data.data||{};__syncClientUiCss(window.HERMES_DATA);window.dispatchEvent(new CustomEvent('hermes:data',{detail:window.HERMES_DATA}));}});</script>`
     );
   }
 
@@ -476,15 +486,19 @@ function buildSandboxedSrcdoc(content, initialData) {
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   ${css}
 </style>
+<style id="hermes-client-ui-css">${initialClientUiCss}</style>
 </head>
 <body>
 ${monitor}
 ${html}
 <script>
+  ${syncClientUiJs}
   window.HERMES_DATA = ${safeDataJson};
+  __syncClientUiCss(window.HERMES_DATA);
   window.addEventListener('message', function(e) {
     if (e.data && e.data.type === 'hermes:data') {
       window.HERMES_DATA = e.data.data || {};
+      __syncClientUiCss(window.HERMES_DATA);
       window.dispatchEvent(new CustomEvent('hermes:data', { detail: window.HERMES_DATA }));
     }
   });
@@ -528,19 +542,27 @@ function getThemeContext() {
     local && local.colorFilter && local.colorFilter !== 'global'
       ? local.colorFilter
       : (t.colorFilter || 'none');
-  const effectiveMode = resolveEffectiveMode(effectiveSource);
+  const asciiUi = Boolean(local?.asciiUi);
+  const asciiTheme = local?.asciiTheme || 'phosphor';
+  const asciiScanlines = local?.asciiScanlines !== false;
+  const effectiveMode = asciiUi ? 'dark' : resolveEffectiveMode(effectiveSource);
   const effectiveCustomCss = [t.customCss || '', local?.customCss || ''].filter(Boolean).join('\n');
+  const tileOverrideCss = buildAsciiTileOverrideCss(asciiUi, asciiTheme);
   return {
     palette: effectivePalette,
     animationColors,
     mode: effectiveMode,
     colorFilter: effectiveColorFilter,
     customCss: effectiveCustomCss,
+    asciiUi,
+    asciiTheme,
+    asciiScanlines,
+    tileOverrideCss,
     requestedMode: effectiveSource.mode || 'dark',
     isDark: effectiveMode === 'dark',
-    tileRadius: t.tileRadius ?? 0,
+    tileRadius: asciiUi ? 0 : (t.tileRadius ?? 0),
     tileGap: t.tileGap ?? 8,
-    accentColor: t.accentColor || null,
+    accentColor: asciiUi ? null : (t.accentColor || null),
     liveFlip: t.liveFlip !== false,
   };
 }
@@ -566,6 +588,8 @@ function applyTheme(themeObj) {
   document.documentElement.style.setProperty('--tile-gap', `${ctx.tileGap}px`);
   if (ctx.accentColor) {
     document.documentElement.style.setProperty('--accent', ctx.accentColor);
+  } else {
+    document.documentElement.style.removeProperty('--accent');
   }
   const local = displayControls ? displayControls.getLocalPrefs() : null;
   applyLocalVisualFilters(local, themeObj || state?.theme);
@@ -576,7 +600,7 @@ function applyTheme(themeObj) {
   syncThinkingScreen();
   for (const { node, el } of elementNodes.values()) {
     if (el.props?.loading || node.dataset.fallback) showLife(node, {loading:!!el.props?.loading});
-    else if (el.type === 'html') queueTile(el.id);
+    else if (el.type === 'html' || el.type === 'chart' || el.type === 'diagram') queueTile(el.id);
   }
 }
 
@@ -1159,6 +1183,8 @@ function drawDiagram(canvas, obj) {
   const edges = Array.isArray(obj.edges) ? obj.edges : [];
   if (nodes.length === 0) return;
 
+  const isAscii = document.documentElement.classList.contains('ascii-ui');
+  const asciiPal = isAscii ? getAsciiPalette(document.documentElement.dataset.asciiTheme) : null;
   const pos = new Map();
   const cols = Math.ceil(Math.sqrt(nodes.length));
   const rows = Math.ceil(nodes.length / cols);
@@ -1167,10 +1193,15 @@ function drawDiagram(canvas, obj) {
     const row = Math.floor(i / cols);
     const x = n.x !== undefined ? (n.x / 100) * w : ((col + 0.5) / cols) * w;
     const y = n.y !== undefined ? (n.y / 100) * h : ((row + 0.5) / rows) * h;
-    pos.set(n.id || String(i), { x, y, label: n.label || n.id || `Node ${i + 1}`, color: n.color || '#7c5cff' });
+    pos.set(n.id || String(i), {
+      x,
+      y,
+      label: n.label || n.id || `Node ${i + 1}`,
+      color: asciiPal ? asciiPal.primary : (n.color || '#7c5cff'),
+    });
   });
 
-  ctx.strokeStyle = 'rgba(148,163,184,0.55)';
+  ctx.strokeStyle = asciiPal ? asciiPal.border : 'rgba(148,163,184,0.55)';
   ctx.lineWidth = 2.5;
   for (const e of edges) {
     const a = pos.get(e.from);
@@ -1185,15 +1216,15 @@ function drawDiagram(canvas, obj) {
   for (const node of pos.values()) {
     const bw = Math.min(180, Math.max(110, node.label.length * 10 + 28));
     const bh = 48;
-    ctx.fillStyle = 'rgba(18,24,44,0.95)';
+    ctx.fillStyle = asciiPal ? asciiPal.panel : 'rgba(18,24,44,0.95)';
     ctx.strokeStyle = node.color;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect?.(node.x - bw / 2, node.y - bh / 2, bw, bh, 12);
+    ctx.roundRect?.(node.x - bw / 2, node.y - bh / 2, bw, bh, asciiPal ? 2 : 12);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '600 14px -apple-system, sans-serif';
+    ctx.fillStyle = asciiPal ? asciiPal.text : '#f8fafc';
+    ctx.font = asciiPal ? '600 14px "JetBrains Mono", ui-monospace, Menlo, monospace' : '600 14px -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(node.label, node.x, node.y);

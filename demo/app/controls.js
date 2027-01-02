@@ -1,4 +1,5 @@
 import { options as thinkingOptions, palettes, speed } from './thinking.js';
+import { VALID_ASCII_THEMES, applyAsciiDocumentState } from './asciifin-ui.js?v=1';
 // Hermes Display — Interactive Controls:
 // 1) Local Per-Device Display Overrides (Day/Night, Dimmer, Grayscale/Inverted CSS filters)
 // 2) Global Settings Modal (Tiles Enable/Disable + Live Preview + Bot-Made Delete, Bot Prompt & Voice Profile)
@@ -30,9 +31,21 @@ export function loadLocalPrefs() {
         ? raw.colorFilter
         : 'global',
       customCss: typeof raw.customCss === 'string' ? raw.customCss.slice(0, 16384) : '',
+      asciiUi: Boolean(raw.asciiUi),
+      asciiTheme: VALID_ASCII_THEMES.includes(raw.asciiTheme) ? raw.asciiTheme : 'phosphor',
+      asciiScanlines: raw.asciiScanlines !== false,
     };
   } catch {
-    return { modeOverride: 'global', paletteOverride: 'global', dim: 0, colorFilter: 'global', customCss: '' };
+    return {
+      modeOverride: 'global',
+      paletteOverride: 'global',
+      dim: 0,
+      colorFilter: 'global',
+      customCss: '',
+      asciiUi: false,
+      asciiTheme: 'phosphor',
+      asciiScanlines: true,
+    };
   }
 }
 
@@ -62,6 +75,12 @@ export function applyLocalVisualFilters(prefs, globalTheme = null) {
   }
   if (dimLayer) {
     dimLayer.style.opacity = String((Number(prefs?.dim) || 0) / 100);
+  }
+  const asciiState = applyAsciiDocumentState(prefs);
+  const asciiBtn = document.getElementById('ascii-ui-btn');
+  if (asciiBtn) {
+    asciiBtn.classList.toggle('is-active', asciiState.enabled);
+    asciiBtn.setAttribute('aria-pressed', String(asciiState.enabled));
   }
   return effectiveFilter;
 }
@@ -1030,6 +1049,17 @@ export function initDisplayControls({
     if (localCssInp && document.activeElement !== localCssInp) {
       localCssInp.value = localPrefs.customCss || '';
     }
+    const asciiOn = Boolean(localPrefs.asciiUi);
+    document.querySelectorAll('#local-ascii-toggle .hd-seg').forEach((b) => {
+      b.classList.toggle('active', b.dataset.localAscii === (asciiOn ? 'on' : 'off'));
+    });
+    document.querySelectorAll('#local-ascii-theme-group .hd-seg').forEach((b) => {
+      b.classList.toggle('active', b.dataset.localAsciiTheme === (localPrefs.asciiTheme || 'phosphor'));
+    });
+    document.querySelectorAll('#local-ascii-scanlines-group .hd-seg').forEach((b) => {
+      b.classList.toggle('active', b.dataset.localAsciiScanlines === (localPrefs.asciiScanlines !== false ? 'on' : 'off'));
+    });
+    document.getElementById('local-ascii-options')?.classList.toggle('is-dimmed', !asciiOn);
   }
 
   function updateLocalPrefs(patch) {
@@ -1056,8 +1086,29 @@ export function initDisplayControls({
     const val = document.getElementById('local-custom-css-input')?.value || '';
     updateLocalPrefs({ customCss: val.slice(0, 16384) });
   });
+  document.querySelectorAll('#local-ascii-toggle .hd-seg').forEach((b) => {
+    b.addEventListener('click', () => updateLocalPrefs({ asciiUi: b.dataset.localAscii === 'on' }));
+  });
+  document.querySelectorAll('#local-ascii-theme-group .hd-seg').forEach((b) => {
+    b.addEventListener('click', () => updateLocalPrefs({ asciiUi: true, asciiTheme: b.dataset.localAsciiTheme }));
+  });
+  document.querySelectorAll('#local-ascii-scanlines-group .hd-seg').forEach((b) => {
+    b.addEventListener('click', () => updateLocalPrefs({ asciiScanlines: b.dataset.localAsciiScanlines === 'on' }));
+  });
+  document.getElementById('ascii-ui-btn')?.addEventListener('click', () => {
+    updateLocalPrefs({ asciiUi: !localPrefs.asciiUi });
+  });
   document.getElementById('reset-local-settings')?.addEventListener('click', () => {
-    updateLocalPrefs({ modeOverride: 'global', paletteOverride: 'global', dim: 0, colorFilter: 'global', customCss: '' });
+    updateLocalPrefs({
+      modeOverride: 'global',
+      paletteOverride: 'global',
+      dim: 0,
+      colorFilter: 'global',
+      customCss: '',
+      asciiUi: false,
+      asciiTheme: 'phosphor',
+      asciiScanlines: true,
+    });
   });
 
   // ---------- Global Keyboard & TV Remote D-Pad Controls ----------
@@ -1129,6 +1180,12 @@ export function initDisplayControls({
     if (e.key === '/' && !isAnyModalOpen()) {
       e.preventDefault();
       openAskModal();
+      return;
+    }
+
+    if (e.key.toLowerCase() === 't' && !isAnyModalOpen()) {
+      e.preventDefault();
+      updateLocalPrefs({ asciiUi: !localPrefs.asciiUi });
       return;
     }
 

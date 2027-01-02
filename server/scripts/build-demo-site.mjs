@@ -22,7 +22,7 @@ fs.rmSync(DEMO_DIR, { recursive: true, force: true });
 fs.mkdirSync(path.join(DEMO_DIR, 'app'), { recursive: true });
 fs.mkdirSync(DEMO_SHOT_DIR, { recursive: true });
 
-for (const rel of ['favicon.svg', 'app/styles.css', 'app/renderer.js', 'app/controls.js', 'app/life.js', 'app/thinking.js', 'app/thinking-native.js']) {
+for (const rel of ['favicon.svg', 'app/styles.css', 'app/renderer.js', 'app/controls.js', 'app/asciifin-ui.js', 'app/life.js', 'app/thinking.js', 'app/thinking-native.js']) {
   const src = path.join(PUBLIC_DIR, rel);
   if (fs.existsSync(src)) {
     fs.copyFileSync(src, path.join(DEMO_DIR, rel));
