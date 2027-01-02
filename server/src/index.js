@@ -137,6 +137,35 @@ app.get('/', (req, res) => {
   return res.sendFile(path.join(config.publicDir, 'index.html'));
 });
 
+// Latest JEV routing response page (only the most recent run is kept in memory)
+let latestJevRun = null;
+
+app.get('/jev', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!getAuthenticatedViewer(req)) {
+    return res.sendFile(path.join(config.publicDir, 'login.html'));
+  }
+  return res.sendFile(path.join(config.publicDir, 'jev.html'));
+});
+
+app.post('/api/jev/latest', requireViewerAuth, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  latestJevRun = {
+    receivedAt: new Date().toISOString(),
+    query: String(body.query || '').slice(0, 4000),
+    assistantReply: String(body.assistantReply || '').slice(0, 4000),
+    source: String(body.source || 'preview'),
+    plan: body.plan && typeof body.plan === 'object' ? body.plan : null,
+  };
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, receivedAt: latestJevRun.receivedAt });
+});
+
+app.get('/api/jev/latest', requireViewerAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, latest: latestJevRun });
+});
+
 // Protected static assets for the authenticated display renderer
 app.use(
   '/app',

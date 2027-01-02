@@ -137,7 +137,9 @@
         if (!res.ok || !data.ok) {
           throw new Error(data.error || 'Authentication failed');
         }
-        window.location.replace('/');
+        const next = new URLSearchParams(window.location.search).get('next')
+          || (window.location.pathname !== '/' && window.location.pathname !== '/login' ? window.location.pathname : '/');
+        window.location.replace(next.startsWith('/') ? next : '/');
       } catch (err) {
         errEl.textContent = err.message || 'Sign in failed';
         btn.disabled = false;

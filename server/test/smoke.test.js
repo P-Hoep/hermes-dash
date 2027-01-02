@@ -318,6 +318,34 @@ test('visible viewers receive batched deltas, hidden sockets resume with current
   } finally { ws.close(); }
 });
 
+test('latest JEV endpoint keeps only the most recent run and serves the formatted page', async () => {
+  const auth = { Authorization: `Bearer ${MCP_TOKEN}`, 'Content-Type': 'application/json' };
+  assert.equal((await fetch(BASE + '/api/jev/latest')).status, 401);
+
+  const first = await fetch(BASE + '/api/jev/latest', {
+    method: 'POST', headers: auth,
+    body: JSON.stringify({ query: 'first query', source: 'preview', plan: { palette: 'metro', mosaicSlots: [] } }),
+  });
+  assert.equal(first.status, 200);
+  const second = await fetch(BASE + '/api/jev/latest', {
+    method: 'POST', headers: auth,
+    body: JSON.stringify({ query: 'second query', source: 'preview', plan: { palette: 'obsidian', primaryIntent: 'status_monitor', mosaicSlots: [] } }),
+  });
+  assert.equal(second.status, 200);
+  const latestRes = await fetch(BASE + '/api/jev/latest', { headers: auth });
+  assert.equal(latestRes.status, 200);
+  const latest = await latestRes.json();
+  assert.equal(latest.ok, true);
+  assert.equal(latest.latest.query, 'second query');
+  assert.equal(latest.latest.plan.palette, 'obsidian');
+  assert.ok(latest.latest.receivedAt);
+  assert.ok(!JSON.stringify(latest).includes('first query'));
+
+  const page = await fetch(BASE + '/jev', { headers: { Authorization: `Bearer ${MCP_TOKEN}` } });
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Latest JEV Response/);
+});
+
 test('chart validation rejects invalid shares and mismatched labels before updating the scene', async () => {
   for (const values of [[1], [-1, 3], [0, 0]]) {
     const res = await mcpCall('tools/call', { name: 'set_panel', arguments: {

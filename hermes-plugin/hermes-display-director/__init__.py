@@ -404,6 +404,26 @@ _PREVIEWS = OrderedDict()
 _LATEST = None
 
 
+def _report_jev_plan(mod: Any, ep: dict[str, str], plan: dict[str, Any], user_message: str, assistant_reply: str = "", source: str = "preview") -> None:
+    if not plan:
+        return
+    try:
+        headers = {"Authorization": f"Bearer {ep['display_token']}"} if ep.get("display_token") else {}
+        mod._http_json(
+            ep["display_base"] + "/api/jev/latest",
+            {
+                "query": str(user_message or "")[:2000],
+                "assistantReply": str(assistant_reply or "")[:2000],
+                "source": source,
+                "plan": plan,
+            },
+            headers=headers,
+            timeout=4.0,
+        )
+    except Exception as exc:
+        logger.warning("[display-director] failed reporting latest JEV plan: %s", exc)
+
+
 def _plan_to_panels_pending(plan: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     panels: list[dict[str, Any]] = []
     pending: list[dict[str, Any]] = []
@@ -505,6 +525,7 @@ def _preview(key, message, future):
                 logger.warning("[display-director] full-screen life splash failed: %s", exc)
 
         plan = mod.route_tiles(message, "")
+        _report_jev_plan(mod, ep, plan, message, "", "preview")
         if key != _LATEST or (key not in _QR_TURNS and _already_touched_display(key, [])) or future.cancelled() or not _has_connected_clients():
             future.cancel()
             return
@@ -807,6 +828,11 @@ def _on_post_llm_call(**kwargs: Any) -> None:
                 return
             mod = _router()
             plan = mod.route_tiles(user_message, assistant_response, tool_notes)
+            try:
+                ep_report = mod._discover_endpoints(mod.parse_mcp_servers_from_config())
+                _report_jev_plan(mod, ep_report, plan, user_message, assistant_response, "post")
+            except Exception:
+                pass
             if plan.get("mosaicSlots"):
                 try:
                     ep = mod._discover_endpoints(mod.parse_mcp_servers_from_config())
