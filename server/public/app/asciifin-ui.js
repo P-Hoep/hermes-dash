@@ -246,7 +246,7 @@ button, input, select, textarea, code, pre {
   color: ${p.text} !important;
   text-shadow: none !important;
 }
-.ans-txt, .jans {
+.ans-txt, .jans, .qz-ans {
   color: ${p.primary} !important;
   text-shadow: 0 0 12px ${p.glow} !important;
 }

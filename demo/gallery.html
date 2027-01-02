@@ -579,10 +579,10 @@
     <p>Scan with a phone to open a web link, article, ticket, map, recipe or download. Pass url as the complete HTTP or HTTPS link. Generated locally without fetching the destination.</p>
     <div class="tile-tags"><span>live-tile</span><span>qr</span><span>qr code</span><span>scan</span><span>phone</span><span>link</span><span>share</span><span>url</span></div>
   </article>
-<article class="tile-card" data-search="quiz-trivia-show quiz show live tile interactive voice quiz show live tile! flips smoothly between question + choices and revealed answer. expects datakey &quot;quizshow&quot;: { category, question, choices: [], answer, revealed }. live-tile quiz trivia game">
+<article class="tile-card" data-search="quiz-trivia-show quiz show live tile interactive voice quiz show live tile! flips smoothly between question (+ optional choices) and revealed answer, cycling through multiple questions automatically. accepts `{ quizshow: { title?, subtitle?, category?, questions: [{ question, answer, choices?, explanation? }, ...] } }` or single-question `{ quizshow: { category, question, choices: [], answer, revealed? } }`. live-tile quiz trivia game">
     <div class="tile-top"><span class="tile-slug">quiz-trivia-show</span><span class="tile-kind">html</span></div>
     <h3>Quiz Show Live Tile</h3>
-    <p>Interactive Voice Quiz Show Live Tile! Flips smoothly between question + choices and revealed answer. Expects dataKey "quizShow": { category, question, choices: [], answer, revealed }.</p>
+    <p>Interactive Voice Quiz Show Live Tile! Flips smoothly between question (+ optional choices) and revealed answer, cycling through multiple questions automatically. Accepts `{ quizShow: { title?, subtitle?, category?, questions: [{ question, answer, choices?, explanation? }, ...] } }` or single-question `{ quizShow: { category, question, choices: [], answer, revealed? } }`.</p>
     <div class="tile-tags"><span>live-tile</span><span>quiz</span><span>trivia</span><span>game</span></div>
   </article>
 <article class="tile-card" data-search="rain-next-hours rain radar next hours live tile clean hourly precipitation &amp; umbrella advice live tile wired directly to the live open-meteo weather feed (&quot;hours&quot; / &quot;rainhours&quot;). live-tile voice-home weather rain live-feed">
