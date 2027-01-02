@@ -1,5 +1,5 @@
 import { options as thinkingOptions, palettes, speed } from './thinking.js';
-import { VALID_ASCII_THEMES, applyAsciiDocumentState } from './asciifin-ui.js?v=1';
+import { VALID_ASCII_THEMES, applyAsciiDocumentState } from './asciifin-ui.js?v=2';
 // Hermes Display — Interactive Controls:
 // 1) Local Per-Device Display Overrides (Day/Night, Dimmer, Grayscale/Inverted CSS filters)
 // 2) Global Settings Modal (Tiles Enable/Disable + Live Preview + Bot-Made Delete, Bot Prompt & Voice Profile)

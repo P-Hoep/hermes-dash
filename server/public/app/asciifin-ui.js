@@ -181,9 +181,13 @@ button, input, select, textarea, code, pre {
   font-family: var(--hd-font) !important;
 }
 .face, body.day .face, body.night .face, body.day.neutral .face, body.night.neutral .face,
-.mcpv-overlay, .glance, .plot, .quote {
+.mcpv-overlay, .glance, .plot, .quote, .js-calm {
   background: ${p.panel} !important;
   color: ${p.text} !important;
+}
+.js-spin {
+  border-color: ${p.border} !important;
+  border-top-color: ${p.primary} !important;
 }
 .face.back {
   background: ${p.canvas} !important;
@@ -224,7 +228,7 @@ button, input, select, textarea, code, pre {
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
-.row, .card, .item {
+.row, .sc-row, .card, .item {
   border-radius: 2px !important;
   background: ${p.surface} !important;
   border: 1px solid ${p.border} !important;
@@ -232,6 +236,34 @@ button, input, select, textarea, code, pre {
 }
 .row span:last-child {
   color: ${p.secondary};
+}
+.sc-num {
+  color: ${p.primary} !important;
+  text-shadow: 0 0 10px ${p.glow};
+}
+.clue-txt, .jclue {
+  font-family: var(--hd-font) !important;
+  color: ${p.text} !important;
+  text-shadow: none !important;
+}
+.ans-txt, .jans {
+  color: ${p.primary} !important;
+  text-shadow: 0 0 12px ${p.glow} !important;
+}
+.val, .jval {
+  color: ${p.accent} !important;
+}
+#spark polyline {
+  stroke: ${p.primary} !important;
+}
+.plot svg path[stroke="#d1fff9"] {
+  stroke: ${p.primary} !important;
+}
+.plot svg path[fill="#77ead54d"] {
+  fill: ${p.primarySoft} !important;
+}
+.plot svg path[stroke="#ffffff40"] {
+  stroke: ${p.border} !important;
 }
 .mcpv-ok { color: ${p.primary} !important; }
 .mcpv-warn { color: ${p.accent} !important; }

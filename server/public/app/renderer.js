@@ -2,8 +2,8 @@ import {options as thinkingOptions, switchboard} from './thinking.js?v=2';
 import life from './life.js?v=30';
 import { createNativeThinkingAnimation } from './thinking-native.js?v=1';
 // Hermes Display Web Renderer — real-time, composable, sandboxed visual surface
-import { initDisplayControls, applyLocalVisualFilters } from './controls.js?v=29';
-import { buildAsciiTileOverrideCss, getAsciiPalette } from './asciifin-ui.js?v=1';
+import { initDisplayControls, applyLocalVisualFilters } from './controls.js?v=30';
+import { buildAsciiTileOverrideCss, getAsciiPalette } from './asciifin-ui.js?v=2';
 
 const appRoot = document.getElementById('app-root');
 const bgImageLayer = document.getElementById('bg-image-layer');
