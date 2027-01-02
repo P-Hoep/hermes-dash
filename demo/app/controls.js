@@ -1,3 +1,4 @@
+import { intervals } from './tile-motion.js';
 import { options as thinkingOptions, palettes, speed } from './thinking.js';
 import { VALID_ASCII_THEMES, applyAsciiDocumentState } from './asciifin-ui.js?v=2';
 import { VALID_LUT_FILTERS, clampLutIntensity, applyLutFilterState } from './lut-filters.js?v=4';
@@ -36,6 +37,7 @@ export function loadLocalPrefs() {
       asciiTheme: VALID_ASCII_THEMES.includes(raw.asciiTheme) ? raw.asciiTheme : 'phosphor',
       asciiScanlines: raw.asciiScanlines !== false,
       lutFilter: VALID_LUT_FILTERS.includes(raw.lutFilter) ? raw.lutFilter : 'none',
+      shiftSeconds: intervals.includes(raw.shiftSeconds) ? raw.shiftSeconds : 15,
       lutIntensity: clampLutIntensity(raw.lutIntensity ?? 100),
     };
   } catch {
@@ -49,6 +51,7 @@ export function loadLocalPrefs() {
       asciiTheme: 'phosphor',
       asciiScanlines: true,
       lutFilter: 'none',
+      shiftSeconds: 15,
       lutIntensity: 100,
     };
   }
@@ -1041,7 +1044,16 @@ export function initDisplayControls({
   });
 
   // ---------- Local Device Settings UI ----------
+  const shiftSelect = document.getElementById('local-shift-seconds');
+  if (shiftSelect) {
+    for (const value of intervals) {
+      const label = value === 0 ? 'Off' : value < 60 ? value + ' seconds' : value === 60 ? '1 minute' : value / 60 + ' minutes';
+      shiftSelect.add(new Option(label, String(value)));
+    }
+    shiftSelect.addEventListener('change', () => updateLocalPrefs({ shiftSeconds: Number(shiftSelect.value) }));
+  }
   function syncLocalSettingsUi() {
+    if (shiftSelect) shiftSelect.value = String(localPrefs.shiftSeconds);
     document.querySelectorAll('#local-mode-group .hd-seg').forEach((b) => {
       b.classList.toggle('active', b.dataset.localMode === localPrefs.modeOverride);
     });
@@ -1140,6 +1152,7 @@ export function initDisplayControls({
       asciiTheme: 'phosphor',
       asciiScanlines: true,
       lutFilter: 'none',
+      shiftSeconds: 15,
       lutIntensity: 100,
     });
   });
@@ -1347,6 +1360,7 @@ export function initDisplayControls({
 
   return {
     getLocalPrefs: () => localPrefs,
+    isAnyModalOpen,
     decorateTileShell,
     onSceneReset: () => {
       expandedElId = null;

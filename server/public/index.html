@@ -289,6 +289,12 @@
         </div>
 
         <div class="hd-form-group">
+          <label for="local-shift-seconds">Automatic tile resizing</label>
+          <select id="local-shift-seconds" aria-describedby="shift-hint"></select>
+          <small id="shift-hint">One tile grows while another shrinks. Choose Off to restore the original layout.</small>
+        </div>
+
+        <div class="hd-form-group">
           <label for="local-dim-range">Screen Dimmer: <strong id="local-dim-val">0%</strong></label>
           <input id="local-dim-range" aria-describedby="dim-hint" type="range" min="0" max="75" step="5" value="0" />
           <small id="dim-hint">Select to adjust</small>
@@ -373,6 +379,6 @@
     </div>
   </div>
 
-  <script type="module" src="/app/renderer.js?v=48"></script>
+  <script type="module" src="/app/renderer.js?v=49"></script>
 </body>
 </html>

@@ -1,8 +1,9 @@
+import { createTileMotion } from './tile-motion.js';
 import {options as thinkingOptions, switchboard} from './thinking.js?v=2';
 import life from './life.js?v=30';
 import { createNativeThinkingAnimation } from './thinking-native.js?v=1';
 // Hermes Display Web Renderer — real-time, composable, sandboxed visual surface
-import { initDisplayControls, applyLocalVisualFilters } from './controls.js?v=35';
+import { initDisplayControls, applyLocalVisualFilters } from './controls.js?v=36';
 import { buildAsciiTileOverrideCss, getAsciiPalette } from './asciifin-ui.js?v=2';
 
 const appRoot = document.getElementById('app-root');
@@ -525,6 +526,7 @@ function resolveEffectiveMode(themeObj) {
 }
 
 let displayControls = null;
+const tileMotion = createTileMotion(sceneStage, () => thinkingScreen?.active || displayControls?.isAnyModalOpen());
 
 let animationColors;
 function getThemeContext() {
@@ -1636,6 +1638,7 @@ function elementFitsCurrentGrid(el) {
 }
 
 function renderScene(scene) {
+  tileMotion.reset();
   // Moving an iframe in the DOM reloads it on older WebViews. Reflow via CSS order.
   const leavingSwitchboard = state?.thinkingTile?.slug === 'thinking-switchboard' &&
     (thinkingScreen?.active || sceneStage.querySelector('[data-loading-life="thinking-switchboard"]'));
@@ -1756,6 +1759,9 @@ function renderScene(scene) {
       nativeThinkingTiles.delete(id);
     }
   }
+  if (!isCaptureMode && (layout === 'grid' || layout === 'dashboard')) {
+    tileMotion.mount(visibleElements, elementNodes, Number(scene.columns), Number(scene.rows));
+  }
   if (morph) {
     for (const list of previous.values()) for (const item of list) item.frame.tileObserver?.disconnect();
     const keep = new Set(Array.from(elementNodes.values(), e => e.node));
@@ -1783,6 +1789,10 @@ function addOrUpdateElementInPlace(el) {
   if (idx < 0 && !elementFitsCurrentGrid(el)) {
     console.warn('[hermes-display] ignoring stray element that exceeds current grid capacity:', el.id);
     return;
+  }
+  if (!el.overlay && (idx < 0 || existing?.el.layout?.colSpan !== el.layout?.colSpan ||
+      existing?.el.layout?.rowSpan !== el.layout?.rowSpan)) {
+    tileMotion.restore();
   }
   if (idx >= 0) state.scene.elements[idx] = el;
   else state.scene.elements.push(el);
@@ -1821,6 +1831,7 @@ function addOrUpdateElementInPlace(el) {
     if (existing.node.dataset.loadingLife === 'thinking-switchboard' && !isCaptureMode) {
       bridgeSwitchboard(nextNode, el);
     }
+    tileMotion.replace(el.id, nextNode);
     existing.node.replaceWith(nextNode);
   } else if (el.overlay) {
     overlayStage.appendChild(nextNode);
@@ -1833,6 +1844,7 @@ function addOrUpdateElementInPlace(el) {
 function removeElementInPlace(id) {
   const existing = elementNodes.get(id);
   if (existing) {
+    if (!existing.el.overlay) tileMotion.restore();
     existing.node.remove();
     elementNodes.delete(id);
     sandboxFrames.delete(id);
@@ -2462,7 +2474,11 @@ if (!isCaptureMode) {
   displayControls = initDisplayControls({
     getThemeContext,
     getState: () => state,
-    onLocalPrefsChanged: () => applyTheme(state?.theme),
+    onLocalPrefsChanged: prefs => {
+      tileMotion.setIntervalSeconds(prefs.shiftSeconds);
+      applyTheme(state?.theme);
+    },
     buildPreviewDoc: (code, data) => buildSandboxedSrcdoc(code, { ...data, __theme: getThemeContext() }),
   });
+  tileMotion.setIntervalSeconds(displayControls.getLocalPrefs().shiftSeconds);
 }

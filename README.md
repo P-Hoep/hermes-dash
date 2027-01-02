@@ -80,6 +80,12 @@ Small previews of the transient visual effect layers Hermes can overlay on any t
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/effect-hearts.jpg" width="180" alt="Hearts effect overlay"> | <img src="docs/screenshots/effect-pulse.jpg" width="180" alt="Pulse effect overlay"> | <img src="docs/screenshots/effect-flash.jpg" width="180" alt="Flash effect overlay"> | <img src="docs/screenshots/effect-spotlight.jpg" width="180" alt="Spotlight effect overlay"> | <img src="docs/screenshots/effect-matrix_burst.jpg" width="180" alt="Matrix burst effect overlay"> |
 
+### Automatic tile resizing
+
+Under **Settings (S) → This Device → Automatic tile resizing**, choose an interval from 5 seconds to 5 minutes. Every 15 seconds by default, one tile grows and another shrinks. The surrounding tiles glide into place without reloading their contents. If no pair fits the grid, the layout stays put.
+
+Resizing pauses while settings, Ask, or an expanded tile is open. Choose **Off** to restore Jev’s original layout. Each display saves its own setting.
+
 ### Theme Color Overlay Layers
 
 Global or per-device color profiles that overlay the entire wall and always win on that display:
