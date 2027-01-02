@@ -49,7 +49,7 @@
     <header class="bar">
       <div>
         <div style="font-weight:800;font-size:17px;">HERMES DISPLAY</div>
-        <div style="color:#94a3b8;font-size:13px;">Windows Live Tiles for AI Agents · 103 tiles · 9 auto-cycling demo boards</div>
+        <div style="color:#94a3b8;font-size:13px;">Windows Live Tiles for AI Agents · 95 tiles · 9 auto-cycling demo boards</div>
       </div>
       <nav class="links">
         <a class="btn" href="/">← Interactive Demo</a>
@@ -109,8 +109,8 @@
     </section>
     <h2>Tile Catalog</h2>
     <div class="toolbar">
-      <input id="tile-search" type="search" placeholder="Search 103 tiles by name, slug, tag, or description…" />
-      <span id="tile-count">103 tiles</span>
+      <input id="tile-search" type="search" placeholder="Search 95 tiles by name, slug, tag, or description…" />
+      <span id="tile-count">95 tiles</span>
     </div>
     <section class="catalog" id="tile-catalog">
 <article class="tile-card" data-search="chart-area area chart volume, usage or activity over time with a filled baseline. pass title, labels and numeric values (2–12 points), optional unit. use sourced data. live-tile chart area data graph statistics">
@@ -136,6 +136,12 @@
     <h3>Auto AI Text Prompt Live Tile (DeepSeek Flash)</h3>
     <p>Zero-effort async AI Text Prompt Live Tile powered by OpenCode Go DeepSeek V4.1 Flash! Pass ANY text prompt via `{ prompt: "a short dirty joke about octopuses", title?: "...", color?: "magenta"|"blue"|"teal"|"violet"|"amber"|"crimson"|"emerald"|"cyan"|"indigo", flipPrompt?: "..." }` — server queries DeepSeek Flash asynchronously (with Metro loading spinner) and displays the punchy response with auto-scroll &amp; optional 3D flip back!</p>
     <div class="tile-tags"><span>live-tile</span><span>auto</span><span>ai</span><span>llm</span><span>prompt</span><span>text</span><span>joke</span><span>deepseek</span></div>
+  </article>
+<article class="tile-card" data-search="auto-ascii-photo-tile auto ascii art photo live tile zero-effort photo-to-ascii live tile powered by your photo api key (pixabay / unsplash / pexels)! pass `{ query: &quot;golden gate bridge&quot;, style?: &quot;color&quot;|&quot;phosphor&quot;|&quot;amber&quot;|&quot;mono&quot;, charset?: &quot;dense&quot;|&quot;classic&quot;|&quot;blocks&quot;, provider?: &quot;pixabay&quot;|&quot;unsplash&quot;|&quot;pexels&quot; }` — fetches real photos via your api key, caches them locally, and programmatically converts every pixel into crisp auto-contrasted hidpi ascii art that scales cleanly to any tile size! live-tile auto ascii photo art retro terminal pixabay unsplash pexels dynamic">
+    <div class="tile-top"><span class="tile-slug">auto-ascii-photo-tile</span><span class="tile-kind">html</span></div>
+    <h3>Auto ASCII Art Photo Live Tile</h3>
+    <p>Zero-effort Photo-to-ASCII Live Tile powered by your photo API key (Pixabay / Unsplash / Pexels)! Pass `{ query: "golden gate bridge", style?: "color"|"phosphor"|"amber"|"mono", charset?: "dense"|"classic"|"blocks", provider?: "pixabay"|"unsplash"|"pexels" }` — fetches real photos via your API key, caches them locally, and programmatically converts every pixel into crisp auto-contrasted HiDPI ASCII art that scales cleanly to any tile size!</p>
+    <div class="tile-tags"><span>live-tile</span><span>auto</span><span>ascii</span><span>photo</span><span>art</span><span>retro</span><span>terminal</span><span>pixabay</span></div>
   </article>
 <article class="tile-card" data-search="auto-cocktail-tile auto cocktail recipe live tile zero-effort thecocktaildb live tile! pass `{ query: &quot;old fashioned&quot; }` or `{}` for a random cocktail — full-bleed photo on front, flips to ingredients &amp; instructions! live-tile auto cocktail drinks recipe">
     <div class="tile-top"><span class="tile-slug">auto-cocktail-tile</span><span class="tile-kind">html</span></div>
@@ -365,12 +371,6 @@
     <p>Countdown to the next sunrise or sunset and local event time. Compact 1×1 Live Tile.</p>
     <div class="tile-tags"><span>live-tile</span><span>compact</span><span>sun</span><span>weather</span></div>
   </article>
-<article class="tile-card" data-search="misheard-name-resolver did you mean? live tile clean phonetic disambiguation live tile (&quot;you said x -&gt; did you mean?&quot;). expects datakey &quot;resolver&quot;: { spoken, candidates: [{ title, provider }] }. live-tile voice-ops resolver search">
-    <div class="tile-top"><span class="tile-slug">misheard-name-resolver</span><span class="tile-kind">html</span></div>
-    <h3>Did You Mean? Live Tile</h3>
-    <p>Clean phonetic disambiguation Live Tile ("You said X -&gt; Did you mean?"). Expects dataKey "resolver": { spoken, candidates: [{ title, provider }] }.</p>
-    <div class="tile-tags"><span>live-tile</span><span>voice-ops</span><span>resolver</span><span>search</span></div>
-  </article>
 <article class="tile-card" data-search="mcp-docker-live docker fleet live mcp monitor real-time docker logs mcp live tile! automatically polls docker logs mcp (:3101/mcp) every 30s for container counts across your docker hosts and live 1-hour error counts on flip. live-tile mcp-live docker homelab">
     <div class="tile-top"><span class="tile-slug">mcp-docker-live</span><span class="tile-kind">html</span></div>
     <h3>Docker Fleet Live MCP Monitor</h3>
@@ -382,24 +382,6 @@
     <h3>Donut chart</h3>
     <p>Parts of a whole, shares and allocations. Nonnegative values only. Pass title, labels and numeric values (2–12 points), optional unit. Use sourced data.</p>
     <div class="tile-tags"><span>live-tile</span><span>chart</span><span>donut</span><span>data</span><span>graph</span><span>statistics</span></div>
-  </article>
-<article class="tile-card" data-search="entry-lock-timeline doors &amp; locks live tile clean windows live tile for real door/lock states. expects datakey &quot;entries&quot;: [{ name, state }]. live-tile voice-home doors locks">
-    <div class="tile-top"><span class="tile-slug">entry-lock-timeline</span><span class="tile-kind">html</span></div>
-    <h3>Doors &amp; Locks Live Tile</h3>
-    <p>Clean Windows Live Tile for real door/lock states. Expects dataKey "entries": [{ name, state }].</p>
-    <div class="tile-tags"><span>live-tile</span><span>voice-home</span><span>doors</span><span>locks</span></div>
-  </article>
-<article class="tile-card" data-search="download-filing-guard download filing status live tile clean windows live tile showing media-mover filing status. expects datakey &quot;filingguard&quot;: { items: [{ name, stage, warning }] }. live-tile voice-ops downloads media-mover">
-    <div class="tile-top"><span class="tile-slug">download-filing-guard</span><span class="tile-kind">html</span></div>
-    <h3>Download Filing Status Live Tile</h3>
-    <p>Clean Windows Live Tile showing media-mover filing status. Expects dataKey "filingGuard": { items: [{ name, stage, warning }] }.</p>
-    <div class="tile-tags"><span>live-tile</span><span>voice-ops</span><span>downloads</span><span>media-mover</span></div>
-  </article>
-<article class="tile-card" data-search="speaker-health-map echo &amp; speaker map live tile clean windows live tile showing echo satellites and speaker status. expects datakey &quot;satellites&quot;: [{ name, state, volume }]. live-tile voice-home speakers echo">
-    <div class="tile-top"><span class="tile-slug">speaker-health-map</span><span class="tile-kind">html</span></div>
-    <h3>Echo &amp; Speaker Map Live Tile</h3>
-    <p>Clean Windows Live Tile showing Echo satellites and speaker status. Expects dataKey "satellites": [{ name, state, volume }].</p>
-    <div class="tile-tags"><span>live-tile</span><span>voice-home</span><span>speakers</span><span>echo</span></div>
   </article>
 <article class="tile-card" data-search="thinking-edge-runner edge runner a comet of light traces the perimeter of the tile. live-tile thinking aesthetic ambient">
     <div class="tile-top"><span class="tile-slug">thinking-edge-runner</span><span class="tile-kind">html</span></div>
@@ -430,12 +412,6 @@
     <h3>Focus Pomodoro Live Tile</h3>
     <p>Clean ticking Pomodoro Focus Live Tile! Expects dataKey "pomodoro": { task, phase, seconds, targetIso }.</p>
     <div class="tile-tags"><span>live-tile</span><span>pomodoro</span><span>focus</span><span>timer</span></div>
-  </article>
-<article class="tile-card" data-search="automation-repairs-health ha automations live tile clean windows live tile showing home assistant automations &amp; repair notices. expects datakey &quot;automations&quot;: [{ name, state }]. live-tile voice-home automations home-assistant">
-    <div class="tile-top"><span class="tile-slug">automation-repairs-health</span><span class="tile-kind">html</span></div>
-    <h3>HA Automations Live Tile</h3>
-    <p>Clean Windows Live Tile showing Home Assistant automations &amp; repair notices. Expects dataKey "automations": [{ name, state }].</p>
-    <div class="tile-tags"><span>live-tile</span><span>voice-home</span><span>automations</span><span>home-assistant</span></div>
   </article>
 <article class="tile-card" data-search="hermes-answer-tile hermes answer summary tile direct text response live tile where hermes displays a clean, tv-readable summary of its answer (headline, concise summary text, and optional key bullet points on 3d flip). use for general questions, explanations, advice, how-tos, comparisons, calculations, pros/cons, or whenever a simple direct text summary of hermes's spoken answer should appear on screen. pass `{ title, summary, bullets?: [...], badge?, footer?, color? }`. live-tile answer summary text response hermes explanation qa notes">
     <div class="tile-top"><span class="tile-slug">hermes-answer-tile</span><span class="tile-kind">html</span></div>
@@ -527,12 +503,6 @@
     <p>Analog clock with minute ticks and a sweeping second marker. Compact 1×1 Live Tile.</p>
     <div class="tile-tags"><span>live-tile</span><span>compact</span><span>analog</span><span>clock</span></div>
   </article>
-<article class="tile-card" data-search="library-bridge-health media bridges live tile clean windows live tile showing jellyfin, navidrome, audiobookshelf, and vector bridge status. expects datakey &quot;bridges&quot;: [{ name, status, count }]. live-tile voice-home bridges media">
-    <div class="tile-top"><span class="tile-slug">library-bridge-health</span><span class="tile-kind">html</span></div>
-    <h3>Media Bridges Live Tile</h3>
-    <p>Clean Windows Live Tile showing Jellyfin, Navidrome, Audiobookshelf, and Vector bridge status. Expects dataKey "bridges": [{ name, status, count }].</p>
-    <div class="tile-tags"><span>live-tile</span><span>voice-home</span><span>bridges</span><span>media</span></div>
-  </article>
 <article class="tile-card" data-search="mcp-media-mover-live media mover live mcp monitor real-time media mover mcp live tile! automatically polls oliver media mover mcp (:9120/mcp) every 30s for finished downloads waiting to be filed into jellyfin/audiobookshelf. live-tile mcp-live media-mover downloads oliver">
     <div class="tile-top"><span class="tile-slug">mcp-media-mover-live</span><span class="tile-kind">html</span></div>
     <h3>Media Mover Live MCP Monitor</h3>
@@ -623,18 +593,6 @@
     <p>Geometric sails cross a sea of moving cut-paper waves.</p>
     <div class="tile-tags"><span>live-tile</span><span>thinking</span><span>aesthetic</span><span>ambient</span></div>
   </article>
-<article class="tile-card" data-search="voice-memory-profile remembered facts live tile clean windows live tile showing preferences hermes remembers about you. expects datakey &quot;voicememory&quot;: { items: [{ key, value }] }. live-tile voice-ops memory profile">
-    <div class="tile-top"><span class="tile-slug">voice-memory-profile</span><span class="tile-kind">html</span></div>
-    <h3>Remembered Facts Live Tile</h3>
-    <p>Clean Windows Live Tile showing preferences Hermes remembers about you. Expects dataKey "voiceMemory": { items: [{ key, value }] }.</p>
-    <div class="tile-tags"><span>live-tile</span><span>voice-ops</span><span>memory</span><span>profile</span></div>
-  </article>
-<article class="tile-card" data-search="delayed-jobs-board scheduled jobs &amp; alarms live tile clean windows live tile for scheduled voice alarms &amp; delayed jobs. expects datakey &quot;delayedjobs&quot;: { jobs: [{ label, nextrun, state }] }. live-tile voice-ops jobs alarms">
-    <div class="tile-top"><span class="tile-slug">delayed-jobs-board</span><span class="tile-kind">html</span></div>
-    <h3>Scheduled Jobs &amp; Alarms Live Tile</h3>
-    <p>Clean Windows Live Tile for scheduled voice alarms &amp; delayed jobs. Expects dataKey "delayedJobs": { jobs: [{ label, nextRun, state }] }.</p>
-    <div class="tile-tags"><span>live-tile</span><span>voice-ops</span><span>jobs</span><span>alarms</span></div>
-  </article>
 <article class="tile-card" data-search="mcp-smart-plugs-live smart plugs live mcp monitor real-time home assistant smart plugs &amp; switches live tile! automatically polls home assistant mcp (:8123/api/mcp) every 15s for live smart plug and switch states and flips to lights. live-tile mcp-live home-assistant smart-plugs switches">
     <div class="tile-top"><span class="tile-slug">mcp-smart-plugs-live</span><span class="tile-kind">html</span></div>
     <h3>Smart Plugs Live MCP Monitor</h3>
@@ -682,12 +640,6 @@
     <h3>Vector Store Live MCP Monitor</h3>
     <p>Real-time Vector Store MCP Live Tile! Automatically polls Oliver Vector Store MCP (:8340/mcp) every 60s for indexed libraries and total embedded records.</p>
     <div class="tile-tags"><span>live-tile</span><span>mcp-live</span><span>vectors</span><span>memory</span><span>oliver</span></div>
-  </article>
-<article class="tile-card" data-search="voice-choice-board voice choice picker live tile clean numbered voice choice picker live tile (&quot;say 1, 2, or 3!&quot;). expects datakey &quot;voicechoice&quot;: { prompt, candidates: [{ title, subtitle }] }. live-tile voice-ops picker choices">
-    <div class="tile-top"><span class="tile-slug">voice-choice-board</span><span class="tile-kind">html</span></div>
-    <h3>Voice Choice Picker Live Tile</h3>
-    <p>Clean numbered Voice Choice Picker Live Tile ("Say 1, 2, or 3!"). Expects dataKey "voiceChoice": { prompt, candidates: [{ title, subtitle }] }.</p>
-    <div class="tile-tags"><span>live-tile</span><span>voice-ops</span><span>picker</span><span>choices</span></div>
   </article>
 <article class="tile-card" data-search="thinking-warp-flight warp flight fly through a field of stars with a gently banking vanishing point. live-tile thinking aesthetic ambient">
     <div class="tile-top"><span class="tile-slug">thinking-warp-flight</span><span class="tile-kind">html</span></div>

@@ -291,16 +291,60 @@ app.get('/api/director/briefing', (req, res) => {
 });
 
 // Silent Text Query directly to Hermes Voice (updates TV tiles with NO Echo audio playback!)
-app.post('/api/ask-hermes', requireViewerAuth, async (req, res) => {
-  const query = String(req.body?.query || '').trim();
-  if (!query) return res.status(400).json({ error: 'Query is required.' });
-  const apiUrl = String(process.env.HERMES_API_URL || 'http://host.docker.internal:8642/v1/chat/completions').trim();
-  const apiKey = String(process.env.HERMES_API_KEY || '').trim();
-  if (!apiKey) {
-    return res.status(503).json({ error: 'HERMES_API_KEY is not configured in server environment.' });
+// Long agent turns (media downloads, research) continue in the background even if the HTTP
+// client disconnects or the Cloudflare Tunnel request times out. Clients can poll job status.
+const ASK_JOBS_MAX = 30;
+const ASK_HERMES_TIMEOUT_MS = Math.max(
+  30000,
+  Number.parseInt(process.env.HERMES_ASK_TIMEOUT_MS || String(20 * 60 * 1000), 10) || 20 * 60 * 1000
+);
+const ASK_SYNC_WAIT_MS = Math.max(
+  1000,
+  Math.min(80000, Number.parseInt(process.env.HERMES_ASK_SYNC_WAIT_MS || '45000', 10) || 45000)
+);
+const askJobs = new Map();
+
+function trimAskJobs() {
+  while (askJobs.size > ASK_JOBS_MAX) {
+    const oldest = askJobs.keys().next().value;
+    askJobs.delete(oldest);
   }
+}
+
+function publicAskJob(job) {
+  return {
+    ok: job.status !== 'error',
+    id: job.id,
+    jobId: job.id,
+    query: job.query,
+    status: job.status,
+    pending: job.status === 'running',
+    answer: job.answer,
+    error: job.error,
+    createdAt: job.createdAt,
+    finishedAt: job.finishedAt,
+    revision: job.revision,
+    elapsedMs: Math.max(0, (job.finishedAt ? Date.parse(job.finishedAt) : Date.now()) - Date.parse(job.createdAt)),
+  };
+}
+
+function startAskJob(query, settings, apiUrl, apiKey) {
+  const id = crypto.randomBytes(9).toString('hex');
+  const job = {
+    id,
+    query,
+    status: 'running',
+    answer: '',
+    error: '',
+    createdAt: new Date().toISOString(),
+    finishedAt: null,
+    revision: store.state.revision,
+    promise: null,
+  };
+  askJobs.set(id, job);
+  trimAskJobs();
+
   const splash = store.showThinkingScene();
-  const settings = store.getSettings();
   const profileNote = settings.voiceProfile ? `Active user profile: ${settings.voiceProfile}. ` : '';
   const promptAdjunct = settings.directorPrompt ? `Custom dashboard instruction: ${settings.directorPrompt}. ` : '';
   const silentPrompt =
@@ -311,39 +355,97 @@ app.post('/api/ask-hermes', requireViewerAuth, async (req, res) => {
     `User query: ${query}`;
 
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 90000);
-  try {
-    const r = await fetch(apiUrl, {
-      method: 'POST',
-      signal: ctrl.signal,
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'hermes-agent',
-        messages: [{ role: 'user', content: silentPrompt }],
-        user: `dash-silent-${settings.voiceProfile || 'default'}`,
-      }),
-    });
-    const raw = await r.text();
-    if (!r.ok) {
-      return res.status(502).json({ error: `Hermes API HTTP ${r.status}: ${raw.slice(0, 240)}` });
-    }
-    let answer = '';
+  const timer = setTimeout(() => ctrl.abort(), ASK_HERMES_TIMEOUT_MS);
+  job.promise = (async () => {
     try {
-      const j = JSON.parse(raw);
-      answer = String(j?.choices?.[0]?.message?.content || '').trim();
-    } catch {
-      answer = raw.slice(0, 500);
+      const r = await fetch(apiUrl, {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'hermes-agent',
+          messages: [{ role: 'user', content: silentPrompt }],
+          user: `dash-silent-${settings.voiceProfile || 'default'}`,
+        }),
+      });
+      const raw = await r.text();
+      if (!r.ok) {
+        throw new Error(`Hermes API HTTP ${r.status}: ${raw.slice(0, 240)}`);
+      }
+      try {
+        const j = JSON.parse(raw);
+        job.answer = String(j?.choices?.[0]?.message?.content || '').trim();
+      } catch {
+        job.answer = raw.slice(0, 500);
+      }
+      job.status = 'done';
+    } catch (err) {
+      job.status = 'error';
+      job.error = err?.name === 'AbortError'
+        ? `Hermes took too long to respond (timed out after ${Math.round(ASK_HERMES_TIMEOUT_MS / 1000)}s).`
+        : (err?.message || 'Hermes request failed');
+    } finally {
+      clearTimeout(timer);
+      job.finishedAt = new Date().toISOString();
+      job.revision = store.state.revision;
+      if (splash && store.state.scene.id === splash.id) store.restoreScene();
     }
-    return res.json({ ok: true, answer, revision: store.state.revision });
-  } catch (err) {
-    return res.status(504).json({ error: err.message || 'Hermes request timed out' });
-  } finally {
-    clearTimeout(timer);
-    if (splash && store.state.scene.id === splash.id) store.restoreScene();
+  })();
+  return job;
+}
+
+app.post('/api/ask-hermes', requireViewerAuth, async (req, res) => {
+  const query = String(req.body?.query || '').trim();
+  if (!query) return res.status(400).json({ error: 'Query is required.' });
+  const apiUrl = String(process.env.HERMES_API_URL || 'http://host.docker.internal:8642/v1/chat/completions').trim();
+  const apiKey = String(process.env.HERMES_API_KEY || '').trim();
+  if (!apiKey) {
+    return res.status(503).json({ error: 'HERMES_API_KEY is not configured in server environment.' });
   }
+  const settings = store.getSettings();
+  const job = startAskJob(query, settings, apiUrl, apiKey);
+  const waitForCompletion = req.body?.async !== true && req.body?.wait !== false && req.query?.async !== '1';
+  const pendingAnswer = 'Hermes is still working on this in the background. The TV board will update automatically when it finishes.';
+  res.setHeader('Cache-Control', 'no-store');
+  if (!waitForCompletion) {
+    return res.status(202).json({ ...publicAskJob(job), pending: true, answer: '', jobId: job.id });
+  }
+  let waitTimer = null;
+  const timedOut = await Promise.race([
+    job.promise.then(() => false),
+    new Promise((resolve) => {
+      waitTimer = setTimeout(() => resolve(true), ASK_SYNC_WAIT_MS);
+    }),
+  ]);
+  if (waitTimer) clearTimeout(waitTimer);
+  if (job.status === 'done') {
+    return res.json(publicAskJob(job));
+  }
+  if (job.status === 'error') {
+    return res.status(502).json({ ...publicAskJob(job), ok: false, error: job.error });
+  }
+  // Still running: reply before proxy/Cloudflare idle limits and let the client poll by jobId.
+  if (timedOut || job.status === 'running') {
+    return res.status(202).json({ ...publicAskJob(job), pending: true, answer: pendingAnswer, jobId: job.id });
+  }
+  return res.json(publicAskJob(job));
+});
+
+app.get('/api/ask-hermes/jobs/:id', requireViewerAuth, (req, res) => {
+  const job = askJobs.get(String(req.params.id || ''));
+  res.setHeader('Cache-Control', 'no-store');
+  if (!job) return res.status(404).json({ ok: false, error: 'Query job not found (it may have expired after a server restart).' });
+  return res.json(publicAskJob(job));
+});
+
+app.get('/api/ask-hermes/latest', requireViewerAuth, (_req, res) => {
+  const jobs = Array.from(askJobs.values());
+  const latest = jobs.length ? jobs[jobs.length - 1] : null;
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({ ok: true, latest: latest ? publicAskJob(latest) : null });
 });
 
 // Protected media & uploaded assets (accessible via viewer session OR per-asset HMAC signature for sandboxed iframes)
@@ -358,6 +460,10 @@ app.get('/assets/:id', (req, res) => {
   }
   res.setHeader('Content-Type', asset.record.mimeType);
   res.setHeader('Cache-Control', 'private, max-age=3600');
+  if (asset.record.mimeType.startsWith('image/')) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  }
   // Prevent uploaded HTML/SVG from executing scripts in the main origin if navigated directly
   if (
     asset.record.mimeType.includes('html') ||

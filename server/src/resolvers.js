@@ -836,9 +836,55 @@ export async function geocodeAddress(address) {
  * E.g. pass `{ slug: "auto-photo-tile", data: { query: "saturn rings" } }` and the server
  * fetches & caches real photos/GIFs/Wikipedia/weather/RSS/trivia right into the tile!
  */
+const VALID_MEDIA_URL_RE = /^(?:\/assets\/|https?:\/\/|data:image\/|blob:)/i;
+const VALID_MCP_VIEWS = new Set([
+  'overview', 'wifi', 'security', 'vpn', 'devices', 'logs',
+  'now_playing', 'queue', 'recent', 'favorites', 'playlists',
+  'artists', 'genres', 'random', 'search', 'continue_watching',
+  'libraries', 'progress', 'series', 'authors', 'collections',
+  'fleet', 'errors', 'container', 'plugs', 'sensors', 'todo',
+  'repairs', 'automations', 'active', 'seeding', 'categories',
+  'downloads', 'destinations',
+]);
+
+function isValidMediaUrl(v) {
+  return typeof v === 'string' && VALID_MEDIA_URL_RE.test(v.trim());
+}
+
+function stripInvalidMediaUrls(obj) {
+  if (!obj || typeof obj !== 'object') return;
+  for (const key of ['imageUrl', 'gifUrl', 'videoUrl', 'posterUrl', 'coverUrl', 'image']) {
+    if (obj[key] !== undefined && !isValidMediaUrl(obj[key])) {
+      delete obj[key];
+    }
+  }
+  if (Array.isArray(obj.photos)) {
+    const clean = obj.photos.filter((p) =>
+      typeof p === 'string' ? isValidMediaUrl(p) : (p && (isValidMediaUrl(p.url) || isValidMediaUrl(p.imageUrl)))
+    );
+    if (clean.length) obj.photos = clean;
+    else delete obj.photos;
+  }
+  if (Array.isArray(obj.gifs)) {
+    const clean = obj.gifs.filter((g) => isValidMediaUrl(typeof g === 'string' ? g : g?.url));
+    if (clean.length) obj.gifs = clean;
+    else delete obj.gifs;
+  }
+  if (Array.isArray(obj.posts)) {
+    const hasImg = obj.posts.some((p) => p && (isValidMediaUrl(p.imageUrl) || isValidMediaUrl(p.url)));
+    if (!hasImg) delete obj.posts;
+  }
+}
+
 export async function resolveSmartArtifactData(store, feedManager, slug, data = {}) {
   if (!slug || !data || typeof data !== 'object') return data;
   const out = { ...data };
+  stripInvalidMediaUrls(out);
+  if (slug.startsWith('mcp-') && out.view !== undefined) {
+    if (typeof out.view !== 'string' || !VALID_MCP_VIEWS.has(out.view.trim())) {
+      delete out.view;
+    }
+  }
   if (slug === 'auto-qr-tile') return qrData(out);
   if (slug === 'auto-stock-tile') {
     try { return await quote(out); }
@@ -893,10 +939,101 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
   if (slug === 'glance-world' && !out.timezone) out.timezone = process.env.HERMES_DISPLAY_SECOND_ZONE || 'Europe/London';
 
   try {
-    if (slug === 'auto-photo-tile' || slug === 'live-photo-peek') {
+    if (slug === 'auto-ascii-photo-tile') {
+      const q = out.query || out.search || out.subject || out.topic;
+      if (q && !out.imageUrl && !out.photos) {
+        const pref = String(out.provider || '').toLowerCase().trim();
+        const tryQuery = async (term) => {
+          const candidates = [];
+          const order = pref === 'unsplash'
+            ? ['unsplash', 'pexels', 'pixabay']
+            : pref === 'pexels'
+              ? ['pexels', 'unsplash', 'pixabay']
+              : ['pixabay', 'unsplash', 'pexels'];
+          for (const prov of order) {
+            if (candidates.length >= 4) break;
+            if (prov === 'pixabay' && process.env.PIXABAY_API_KEY) {
+              try {
+                const res = await fetchWithTimeout(
+                  `https://pixabay.com/api/?key=${encodeURIComponent(process.env.PIXABAY_API_KEY)}&q=${encodeURIComponent(term)}&image_type=photo&safesearch=true&per_page=6`
+                );
+                if (res.ok) {
+                  const j = await res.json();
+                  for (const h of j.hits || []) {
+                    const u = h.webformatURL || h.largeImageURL;
+                    if (u) candidates.push({ title: h.tags || term, sourceUrl: u, source: 'pixabay' });
+                  }
+                }
+              } catch { /* fallback */ }
+            } else if (prov === 'unsplash' && process.env.UNSPLASH_ACCESS_KEY) {
+              try {
+                const res = await fetchWithTimeout(
+                  `https://api.unsplash.com/search/photos?query=${encodeURIComponent(term)}&per_page=6&orientation=landscape`,
+                  { headers: { Authorization: `Client-ID ${process.env.UNSPLASH_ACCESS_KEY}` } }
+                );
+                if (res.ok) {
+                  const j = await res.json();
+                  for (const p of j.results || []) {
+                    const u = p.urls?.regular || p.urls?.small;
+                    if (u) candidates.push({ title: p.alt_description || p.description || term, sourceUrl: u, source: 'unsplash' });
+                  }
+                }
+              } catch { /* fallback */ }
+            } else if (prov === 'pexels' && process.env.PEXELS_API_KEY) {
+              try {
+                const res = await fetchWithTimeout(
+                  `https://api.pexels.com/v1/search?query=${encodeURIComponent(term)}&per_page=6`,
+                  { headers: { Authorization: process.env.PEXELS_API_KEY } }
+                );
+                if (res.ok) {
+                  const j = await res.json();
+                  for (const p of j.photos || []) {
+                    const u = p.src?.large || p.src?.medium;
+                    if (u) candidates.push({ title: p.alt || term, sourceUrl: u, source: 'pexels' });
+                  }
+                }
+              } catch { /* fallback */ }
+            }
+          }
+          const cached = [];
+          for (const c of candidates.slice(0, 6)) {
+            if (cached.length >= 3) break;
+            const localUrl = await cacheRemoteImage(store, c.sourceUrl, `ascii_${term.replace(/[^a-z0-9]/gi, '_').slice(0, 16)}`);
+            if (localUrl && localUrl.startsWith('/assets/')) {
+              cached.push({ url: localUrl, title: c.title, source: c.source });
+            }
+          }
+          if (cached.length) return cached;
+          const fallback = await searchAndCacheMedia(store, { query: term, kind: 'photo', limit: 4, cacheCount: 3 });
+          return fallback.items
+            .filter((i) => i.cachedLocally && i.url?.startsWith('/assets/'))
+            .map((i) => ({ url: i.url, title: i.title, source: i.source || 'web' }));
+        };
+
+        let pick = await tryQuery(String(q));
+        if (!pick.length) {
+          const shortQ = String(q).replace(/[^\w\s-]/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
+          if (shortQ && shortQ.toLowerCase() !== String(q).toLowerCase()) {
+            pick = await tryQuery(shortQ);
+          }
+        }
+        if (pick.length) {
+          out.photos = pick;
+          out.imageUrl = pick[0].url;
+          out.source = pick[0].source || 'photo-api';
+          if (!out.caption) out.caption = String(q).trim().slice(0, 48);
+        }
+      }
+    } else if (slug === 'auto-photo-tile' || slug === 'live-photo-peek') {
       const q = out.query || out.search;
       if (q && !out.imageUrl && !out.photos) {
-        const found = await searchAndCacheMedia(store, { query: String(q), kind: 'photo', limit: 4, cacheCount: 3 });
+        let found = await searchAndCacheMedia(store, { query: String(q), kind: 'photo', limit: 4, cacheCount: 3 });
+        if (!found.items.length) {
+          const shortQ = String(q).replace(/[^\w\s-]/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
+          if (shortQ && shortQ.toLowerCase() !== String(q).toLowerCase()) {
+            found = await searchAndCacheMedia(store, { query: shortQ, kind: 'photo', limit: 4, cacheCount: 3 });
+          }
+        }
         const urls = found.items.filter((i) => i.cachedLocally).map((i) => ({ url: i.url, title: i.title }));
         const fallback = found.items.map((i) => ({ url: i.url, title: i.title }));
         const pick = urls.length ? urls : fallback;
@@ -987,7 +1124,12 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
       const person = out.query || out.movie || out.film ? undefined : out.person || out.actor || out.director;
       if ((q || person) && !out.imageUrl) {
         const info = await fetchTmdb(store, { query: q, person, poster: out.poster });
-        if (info) Object.assign(out, info);
+        if (info) {
+          Object.assign(out, info);
+        } else if (q) {
+          const found = await searchAndCacheMedia(store, { query: String(q).split(/\s+/).slice(0, 4).join(' '), kind: 'photo', limit: 2, cacheCount: 1 });
+          if (found.items[0]) out.imageUrl = found.items[0].url;
+        }
       }
     } else if (slug === 'auto-imagine-tile') {
       const prompt = out.prompt || out.query;
@@ -1051,7 +1193,7 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
         const qt = await fetchQuote();
         Object.assign(out, qt);
       }
-    } else if (await resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAddress }, slug, out)) {
+    } else if (await resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAddress, searchAndCacheMedia }, slug, out)) {
       // handled by resolvers-extra.js
     } else if (slug.startsWith('mcp-') && (out.view || out.query || out.container)) {
       try {

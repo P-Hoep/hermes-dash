@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hermes Display Quick Ask",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Send silent questions to a Hermes Display dashboard through its chat endpoint, without speaking on Echo devices.",
   "permissions": ["storage"],
   "host_permissions": ["http://*/*", "https://*/*"],

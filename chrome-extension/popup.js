@@ -25,6 +25,9 @@ const els = {
 
 let config = null;
 let sending = false;
+let activeJobId = null;
+let pollTimer = null;
+let pollStartedAt = 0;
 
 function normalizeUrl(raw) {
   let s = String(raw || '').trim();
@@ -156,9 +159,77 @@ async function loadAnswerFromSession() {
     const stored = await chrome.storage.session.get(['hermesLastAnswer']);
     const last = stored.hermesLastAnswer;
     if (last?.answer) {
-      els.answerWrap.classList.remove('hidden');
-      els.answerMeta.textContent = last.meta || 'Last answer';
-      els.answerText.textContent = last.answer;
+      showAnswer(last.answer, last.meta || 'Last answer');
+    }
+  } catch { /* optional */ }
+}
+
+function showAnswer(answer, meta) {
+  els.answerWrap.classList.remove('hidden');
+  els.answerMeta.textContent = meta || 'Hermes replied';
+  els.answerText.textContent = answer || '(Hermes replied without text)';
+  els.answerWrap.scrollTop = 0;
+}
+
+function stopPolling() {
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = null;
+}
+
+async function clearActiveJob() {
+  activeJobId = null;
+  stopPolling();
+  try { await chrome.storage.local.remove(['hermesActiveJob']); } catch { /* optional */ }
+}
+
+async function pollActiveJob(jobId) {
+  if (!config?.url) return;
+  if (activeJobId !== jobId) {
+    stopPolling();
+    activeJobId = jobId;
+    pollStartedAt = Date.now();
+  }
+  const elapsed = Math.max(0, Math.round((Date.now() - pollStartedAt) / 1000));
+  setStatus(els.chatStatus, elapsed > 2 ? `Still working in the background… ${elapsed}s — the TV board is updating.` : 'Still working in the background… you can close this popup.');
+  let res;
+  try {
+    res = await chrome.runtime.sendMessage({ type: 'HERMES_POLL', jobId });
+  } catch (err) {
+    res = { ok: false, done: false, status: 'network', error: err?.message || 'Extension error.' };
+  }
+  if (activeJobId !== jobId) return; // a newer query replaced this poll
+  if (res?.ok && res.done) {
+    const meta = res.revision != null ? `Hermes replied · board rev ${res.revision}` : 'Hermes replied';
+    showAnswer(res.answer, meta);
+    setStatus(els.chatStatus, 'Done — sent and your TV dashboard is updated.', 'ok');
+    await saveAnswerToSession(res.query || '', res.answer, meta);
+    await clearActiveJob();
+    return;
+  }
+  if (res?.done) {
+    const msg = res.error || 'The query failed.';
+    setStatus(els.chatStatus, msg, 'err');
+    await clearActiveJob();
+    if (/Authentication failed|401/i.test(msg)) showSetup();
+    return;
+  }
+  // Pending or transient network error: keep polling while the popup stays open.
+  if (!res?.ok && res?.error) {
+    setStatus(els.chatStatus, `Still working — connection hiccup, retrying… (${res.error})`);
+  }
+  pollTimer = setTimeout(() => pollActiveJob(jobId), 2500);
+}
+
+async function resumeActiveJob() {
+  if (!config?.url) return;
+  try {
+    const stored = await chrome.storage.local.get(['hermesActiveJob']);
+    const job = stored.hermesActiveJob;
+    if (job?.jobId) {
+      pollStartedAt = Number(job.startedAt) || Date.now();
+      els.answerWrap.classList.add('hidden');
+      setStatus(els.chatStatus, 'Resuming background task…');
+      pollActiveJob(job.jobId);
     }
   } catch { /* optional */ }
 }
@@ -181,20 +252,23 @@ async function sendQuery() {
   els.answerWrap.classList.add('hidden');
   try {
     const res = await chrome.runtime.sendMessage({ type: 'HERMES_ASK', query });
-    if (res?.ok) {
+    if (res?.ok && res.done) {
       els.askInput.value = '';
-      els.answerWrap.classList.remove('hidden');
-      els.answerMeta.textContent = res.revision != null ? `Hermes replied · board rev ${res.revision}` : 'Hermes replied';
-      els.answerText.textContent = res.answer;
-      els.answerWrap.scrollTop = 0;
+      const meta = res.revision != null ? `Hermes replied · board rev ${res.revision}` : 'Hermes replied';
+      showAnswer(res.answer, meta);
       setStatus(els.chatStatus, 'Sent — your TV dashboard is updating.', 'ok');
-      await saveAnswerToSession(query, res.answer, els.answerMeta.textContent);
+      await saveAnswerToSession(query, res.answer, meta);
+      await clearActiveJob();
+    } else if (res?.ok && res.pending && res.jobId) {
+      els.askInput.value = '';
+      const job = { jobId: res.jobId, query, startedAt: Date.now() };
+      try { await chrome.storage.local.set({ hermesActiveJob: job }); } catch { /* optional */ }
+      setStatus(els.chatStatus, 'Sent — working in the background. You can close this popup; the TV board updates automatically.', 'ok');
+      activeJobId = null;
+      pollActiveJob(res.jobId);
     } else {
       const msg = res?.error || 'Request failed.';
       setStatus(els.chatStatus, msg, 'err');
-      if (/Authentication failed|No server URL/i.test(msg)) {
-        // Keep the existing answer visible if this was an auth issue.
-      }
     }
   } catch (err) {
     setStatus(els.chatStatus, err?.message || 'Extension error.', 'err');
@@ -214,4 +288,7 @@ els.askInput.addEventListener('keydown', (e) => {
   }
 });
 
-loadConfig().then(loadAnswerFromSession);
+loadConfig().then(async () => {
+  await loadAnswerFromSession();
+  await resumeActiveJob();
+});

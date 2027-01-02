@@ -9,6 +9,7 @@ const labels = {
   'chart-donut': ['Breakdown', 'Calculating shares'],
   'auto-movie-tile': ['Movies', 'Fetching film details'],
   'auto-photo-tile': ['Photos', 'Finding a photo'],
+  'auto-ascii-photo-tile': ['ASCII art', 'Building ASCII art'],
   'auto-gif-tile': ['GIFs', 'Finding a GIF'],
   'auto-wiki-card': ['Wikipedia', 'Looking up the topic'],
   'auto-trivia-tile': ['Trivia', 'Picking questions'],

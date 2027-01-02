@@ -490,24 +490,36 @@ async function fetchTransitTraffic(geocodeAddress, { from = 'Minneapolis, MN', t
   };
 }
 
-export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAddress }, slug, out) {
+export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAddress, searchAndCacheMedia }, slug, out) {
   if (slug === 'auto-cocktail-tile') {
-    if (!out.ingredients) {
+    if (!out.ingredients || !out.imageUrl) {
       const c = await fetchCocktail(store, cacheRemoteImage, out.query || out.drink || '');
       if (c) Object.assign(out, c);
     }
     return true;
   }
   if (slug === 'auto-meal-tile') {
-    if (!out.ingredients) {
+    if (!out.ingredients || !out.imageUrl) {
       const m = await fetchMeal(store, cacheRemoteImage, out.query || out.meal || '');
       if (m) Object.assign(out, m);
     }
     return true;
   }
   if (slug === 'auto-pokemon-tile') {
-    if (!out.stats) {
-      const p = await fetchPokemon(store, cacheRemoteImage, out.name || out.query || '');
+    if (!out.stats || !out.imageUrl) {
+      const rawName = String(out.name || out.query || '').trim();
+      let p = await fetchPokemon(store, cacheRemoteImage, rawName);
+      if (!p && rawName) {
+        // Fallback: if caller passed a non-Pokemon animal/name, keep any custom info and attach a real photo, or fetch a random Pokemon
+        if (out.flavor || out.genus) {
+          if (searchAndCacheMedia) {
+            const found = await searchAndCacheMedia(store, { query: rawName.split(/\s+/).slice(0, 3).join(' '), kind: 'photo', limit: 2, cacheCount: 1 });
+            if (found.items[0]) out.imageUrl = found.items[0].url;
+          }
+        } else {
+          p = await fetchPokemon(store, cacheRemoteImage, '');
+        }
+      }
       if (p) Object.assign(out, p);
     }
     return true;

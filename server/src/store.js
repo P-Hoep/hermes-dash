@@ -606,7 +606,7 @@ export class DisplayStore extends EventEmitter {
       if (s.startsWith('mcp-') || /^(ha-|homelab-|docker-|asus-|blender-|vector-|system-architecture|music-|jellyfin-|audiobookshelf-|media-downloads|download-filing|library-bridge|speaker-health|automation-repairs|entry-lock)/.test(s)) {
         return 'homelab-mcp-live';
       }
-      if (/^(auto-photo|auto-gif|auto-video|auto-imagine|auto-nasa|auto-reddit|live-photo|live-gif)/.test(s)) return 'visual-media';
+      if (/^(auto-photo|auto-ascii-photo|auto-gif|auto-video|auto-imagine|auto-nasa|auto-reddit|live-photo|live-gif)/.test(s)) return 'visual-media';
       if (/^(auto-webshot|auto-firecrawl|auto-wiki|auto-news|auto-book|auto-word|auto-history|auto-quote|news-ticker|morning-daily|live-quote|live-fact)/.test(s)) return 'web-reading';
       if (/^(auto-llm|auto-jeopardy|auto-trivia|quiz-|flashcard-|word-of-the-day|live-poll|jeopardy-)/.test(s)) return 'ai-trivia-games';
       if (/^(auto-movie|auto-youtube|auto-pokemon|auto-meal|auto-cocktail)/.test(s)) return 'food-entertainment';

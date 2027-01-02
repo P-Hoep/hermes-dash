@@ -337,13 +337,50 @@ async function resolveJellyfinView(view, params) {
     });
   }
   if (view === 'search' && params.query) {
-    const r = await callOliverMcp(url, 'search_media', { query: String(params.query) });
-    const list = Array.isArray(r?.items) ? r.items : Array.isArray(r?.results) ? r.results : [];
-    return makeView('search', `JELLYFIN: ${params.query}`, {
+    const rawQuery = String(params.query);
+    const extractItems = (r) => (Array.isArray(r?.items) ? r.items : Array.isArray(r?.results) ? r.results : []);
+    let list = extractItems(await callOliverMcp(url, 'search_media', { query: rawQuery }));
+
+    // Jellyfin's search_media is strict about punctuation/year suffixes ("Avengers Doomsday 2026"
+    // misses "Avengers: Doomsday"). Retry with a cleaned title, then with a distinctive word
+    // token filtered by every title token before giving up.
+    if (!list.length) {
+      const cleaned = rawQuery
+        .replace(/[\(\[（]?(?:19|20)\d{2}[\)\]）]?/g, ' ')
+        .replace(/[:\-–—]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (cleaned && cleaned.toLowerCase() !== rawQuery.toLowerCase()) {
+        list = extractItems(await callOliverMcp(url, 'search_media', { query: cleaned }));
+      }
+      if (!list.length) {
+        const tokens = [...new Set(
+          cleaned.toLowerCase().split(/\s+/).filter((w) => w.length >= 3 && !/^(the|and|of|for|with|movie|film)$/.test(w))
+        )];
+        const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        for (const token of tokens.sort((a, b) => b.length - a.length).slice(0, 2)) {
+          try {
+            const candidates = extractItems(await callOliverMcp(url, 'search_media', { query: token }));
+            const matched = candidates.filter((it) => {
+              const title = norm(it.name || it.title);
+              return title && tokens.every((t) => title.includes(t));
+            });
+            if (matched.length) {
+              list = matched;
+              break;
+            }
+          } catch {
+            // best-effort fallback; keep looking
+          }
+        }
+      }
+    }
+
+    return makeView('search', `JELLYFIN: ${rawQuery}`, {
       badge: `${list.length} ${list.length === 1 ? "HIT" : "HITS"}`,
       rows: list.length
         ? list.slice(0, 6).map((it) => ({ left: it.name || it.title || 'Item', right: [it.year, it.type].filter(Boolean).join(' · ') }))
-        : [{ left: `Not found for "${params.query}"`, right: '' }],
+        : [{ left: `Not found for "${rawQuery}"`, right: '' }],
       footer: 'Jellyfin Library Search',
     });
   }

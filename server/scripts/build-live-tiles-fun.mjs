@@ -1804,5 +1804,217 @@ window.addEventListener('hermes:data', e => render(e.detail || {}));
 window.addEventListener('resize', fitCanvas);
 `,
     }),
+    tileArtifact({
+      slug: 'auto-ascii-photo-tile',
+      name: 'Auto ASCII Art Photo Live Tile',
+      description: 'Zero-effort Photo-to-ASCII Live Tile powered by your photo API key (Pixabay / Unsplash / Pexels)! Pass `{ query: "golden gate bridge", style?: "color"|"phosphor"|"amber"|"mono", charset?: "dense"|"classic"|"blocks", provider?: "pixabay"|"unsplash"|"pexels" }` — fetches real photos via your API key, caches them locally, and programmatically converts every pixel into crisp auto-contrasted HiDPI ASCII art that scales cleanly to any tile size!',
+      tags: ['auto', 'ascii', 'photo', 'art', 'retro', 'terminal', 'pixabay', 'unsplash', 'pexels', 'dynamic'],
+      dataKeys: ['query', 'style', 'charset', 'provider', 'photos', 'imageUrl', 'caption', 'source', 'hideCaption'],
+      defaultData: { query: '', style: 'color', charset: 'dense' },
+      bgDark: '#06090f',
+      extraCss: `
+.asc-wrap{position:absolute;inset:0;background:#06090f;overflow:hidden}
+.asc-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.asc-hud{position:absolute;left:clamp(6px,2.5vmin,14px);right:clamp(6px,2.5vmin,14px);bottom:clamp(6px,2.5vmin,12px);display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none;z-index:2}
+.asc-pill{background:rgba(6,9,15,.82);border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:3px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(9px,3.2vmin,13px);font-weight:700;letter-spacing:.04em;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72%}
+.asc-tag{background:rgba(6,9,15,.82);border:1px solid rgba(56,189,248,.32);border-radius:6px;padding:3px 7px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(8px,2.8vmin,11px);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#38bdf8;white-space:nowrap}
+@media (max-width:250px),(max-height:190px){.asc-hud{display:none}}
+`,
+      html: `<div class="tile asc-wrap"><canvas class="asc-cv" id="cv"></canvas><div class="asc-hud" id="hud"><span class="asc-pill" id="cap"></span><span class="asc-tag" id="src">ASCII</span></div></div>`,
+      js: `
+const RAMPS = {
+  dense: " .'\`^,:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",
+  classic: " .:-=+*#%@",
+  blocks: " \u2591\u2592\u2593\u2588",
+};
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const sampleCv = document.createElement('canvas');
+const sctx = sampleCv.getContext('2d', { willReadFrequently: true });
+const hud = document.getElementById('hud');
+
+let photos = [];
+let idx = 0;
+let curImg = null;
+let curStyle = 'color';
+let curCharset = 'dense';
+let curCaption = '';
+let curSource = '';
+let hideCap = false;
+let cycleTimer = null;
+
+function renderAscii() {
+  if (!curImg || !curImg.naturalWidth || !curImg.naturalHeight) return;
+  const rect = cv.parentElement.getBoundingClientRect();
+  const W = Math.max(80, Math.round(rect.width || window.innerWidth || 320));
+  const H = Math.max(60, Math.round(rect.height || window.innerHeight || 240));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Calibrated monospace cell sizing (scales crisply from 1x1 to full-screen 1080p)
+  const fontSize = Math.max(6, Math.min(12, Math.round(Math.min(W, H) / 28)));
+  const charW = fontSize * 0.6;
+  const charH = fontSize * 0.96;
+  const cols = Math.max(20, Math.min(168, Math.floor(W / charW)));
+  const rows = Math.max(12, Math.min(96, Math.floor(H / charH)));
+
+  sampleCv.width = cols;
+  sampleCv.height = rows;
+
+  // Aspect-correct object-fit: cover crop into (cols, rows)
+  const iw = curImg.naturalWidth, ih = curImg.naturalHeight;
+  const imgAspect = iw / ih;
+  const targetAspect = (cols * charW) / (rows * charH);
+  let sx = 0, sy = 0, sw = iw, sh = ih;
+  if (imgAspect > targetAspect) {
+    sw = ih * targetAspect;
+    sx = (iw - sw) / 2;
+  } else {
+    sh = iw / targetAspect;
+    sy = (ih - sh) / 2;
+  }
+  sctx.clearRect(0, 0, cols, rows);
+  sctx.drawImage(curImg, sx, sy, sw, sh, 0, 0, cols, rows);
+
+  let data;
+  try {
+    data = sctx.getImageData(0, 0, cols, rows).data;
+  } catch {
+    return;
+  }
+
+  // Compute perceptual luminance + 4th..96th percentile auto-contrast stretch
+  const total = cols * rows;
+  const lums = new Float32Array(total);
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < total; i++) {
+    const o = i * 4;
+    const y = 0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2];
+    lums[i] = y;
+    hist[Math.max(0, Math.min(255, y | 0))]++;
+  }
+  let acc = 0, lo = 0, hi = 255;
+  const loCut = total * 0.04, hiCut = total * 0.96;
+  for (let b = 0; b < 256; b++) {
+    acc += hist[b];
+    if (acc >= loCut) { lo = b; break; }
+  }
+  acc = 0;
+  for (let b = 0; b < 256; b++) {
+    acc += hist[b];
+    if (acc >= hiCut) { hi = b; break; }
+  }
+  const span = Math.max(36, hi - lo);
+
+  const ramp = RAMPS[curCharset] || RAMPS.dense;
+  const rMax = ramp.length - 1;
+
+  ctx.fillStyle = '#06090f';
+  ctx.fillRect(0, 0, W, H);
+  ctx.font = '700 ' + fontSize + 'px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+
+  const padX = Math.floor((W - cols * charW) / 2);
+  const padY = Math.floor((H - rows * charH) / 2);
+
+  for (let y = 0; y < rows; y++) {
+    const py = padY + y * charH;
+    for (let x = 0; x < cols; x++) {
+      const idxCell = y * cols + x;
+      const norm = Math.max(0, Math.min(1, (lums[idxCell] - lo) / span));
+      const ch = ramp[Math.round(norm * rMax)];
+      if (ch === ' ') continue;
+
+      const o = idxCell * 4;
+      if (curStyle === 'phosphor') {
+        const g = Math.round(70 + norm * 185);
+        const rb = Math.round(16 + norm * 70);
+        ctx.fillStyle = 'rgb(' + rb + ',' + g + ',' + Math.round(rb * 1.1) + ')';
+      } else if (curStyle === 'amber') {
+        const r = Math.round(95 + norm * 160);
+        const g = Math.round(52 + norm * 145);
+        const b = Math.round(8 + norm * 32);
+        ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
+      } else if (curStyle === 'mono') {
+        const v = Math.round(55 + norm * 200);
+        ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+      } else {
+        // True-color RGB with gentle vibrance & brightness floor for crisp TV contrast
+        let r = data[o], g = data[o + 1], b = data[o + 2];
+        const avg = (r + g + b) / 3;
+        r = Math.min(255, Math.max(28, Math.round(avg + (r - avg) * 1.32 + norm * 26)));
+        g = Math.min(255, Math.max(28, Math.round(avg + (g - avg) * 1.32 + norm * 26)));
+        b = Math.min(255, Math.max(28, Math.round(avg + (b - avg) * 1.32 + norm * 26)));
+        ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
+      }
+      ctx.fillText(ch, padX + x * charW, py);
+    }
+  }
+}
+
+function loadIndex(i) {
+  if (!photos.length) return;
+  const item = photos[i % photos.length];
+  const url = safeUrl(typeof item === 'string' ? item : (item?.url || item?.imageUrl || ''));
+  if (!url) return;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    curImg = img;
+    renderAscii();
+  };
+  img.onerror = () => {
+    if (photos.length > 1) {
+      idx = (idx + 1) % photos.length;
+    }
+  };
+  img.src = url;
+}
+
+function render(raw) {
+  applyTheme(raw);
+  const d = raw || {};
+  curStyle = String(d.style || 'color').toLowerCase();
+  curCharset = String(d.charset || 'dense').toLowerCase();
+  hideCap = Boolean(d.hideCaption);
+  curCaption = String(d.caption || d.title || d.query || '').trim();
+  curSource = String(d.source || (Array.isArray(d.photos) && d.photos[0]?.source) || '').trim();
+
+  const rawList = Array.isArray(d.photos) && d.photos.length
+    ? d.photos
+    : (d.imageUrl ? [{ url: d.imageUrl, source: curSource }] : []);
+  photos = rawList.filter(p => safeUrl(typeof p === 'string' ? p : (p?.url || p?.imageUrl || '')));
+
+  if (hud) {
+    hud.style.display = hideCap || !curCaption ? 'none' : 'flex';
+    setText('cap', curCaption);
+    setText('src', curSource ? ('ASCII · ' + curSource.toUpperCase()) : 'ASCII');
+  }
+
+  clearInterval(cycleTimer);
+  idx = 0;
+  if (photos.length) {
+    loadIndex(0);
+    if (photos.length > 1) {
+      cycleTimer = setInterval(() => {
+        idx = (idx + 1) % photos.length;
+        loadIndex(idx);
+      }, 12000);
+    }
+  }
+}
+
+render(window.HERMES_DATA || {});
+window.addEventListener('hermes:data', e => render(e.detail || {}));
+if (typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => renderAscii()).observe(cv.parentElement);
+} else {
+  window.addEventListener('resize', renderAscii);
+}
+`,
+    }),
   ];
 }

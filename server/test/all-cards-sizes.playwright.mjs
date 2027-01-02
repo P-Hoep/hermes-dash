@@ -122,6 +122,7 @@ function sampleDataFor(slug) {
     },
     'auto-qr-tile': { url: 'https://github.com/P-Hoep/hermes-dash', qrImage: TEST_QR },
     'auto-photo-tile': { query: 'aurora', imageUrl: TEST_IMG, photos: [{ url: TEST_IMG, title: 'Aurora' }] },
+    'auto-ascii-photo-tile': { query: 'aurora', style: 'color', imageUrl: TEST_IMG, photos: [{ url: TEST_IMG, title: 'Aurora', source: 'pixabay' }] },
     'auto-gif-tile': { query: 'cat', gifUrl: TEST_IMG },
     'auto-video-tile': { query: 'ocean', posterUrl: TEST_IMG },
     'auto-movie-tile': { query: 'Arrival', title: 'Arrival', year: '2016', rating: '★ 7.9', overview: 'A linguist works to communicate with aliens.', imageUrl: TEST_IMG },

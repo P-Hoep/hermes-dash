@@ -1687,7 +1687,7 @@ export function createDisplayMcpServer(store, hooks = {}) {
           store.patchElementIfScene(scene.id, id, {
             props: { loading: false, loadError: 'Hermes did not fill this slot in time.' },
           });
-        }, 120000).unref();
+        }, 600000).unref();
       }
       // Wire async tile resolutions ONLY AFTER setScene commits nextSceneId so fast completions never drop!
       for (const wire of pendingPatches) wire();

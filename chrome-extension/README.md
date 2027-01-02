@@ -16,4 +16,4 @@ Click the toolbar icon → **⚙ Settings**:
 - **Username + Password**: a viewer account from `VIEWER_USERS` / `private/viewer_users.json`.
 - **Token (optional)**: paste either the MCP bearer token from `private/auth_token` or a session token from `/auth/login`. A token overrides password auth.
 
-Click **Save** to verify the connection, then type a question and press **Enter**. Responses come back from `/api/ask-hermes` and the TV dashboard updates through the normal JEV + Display Director pipeline.
+Click **Save** to verify the connection, then type a question and press **Enter**. The extension submits an asynchronous job to `/api/ask-hermes` and polls `/api/ask-hermes/jobs/<id>`. Long tasks (media downloads, research) keep running on the server even if you close the popup; the TV dashboard updates through the normal JEV + Display Director pipeline and the final answer appears the next time the popup is open.

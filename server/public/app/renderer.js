@@ -401,7 +401,46 @@ function buildSandboxedSrcdoc(content, initialData) {
   const css = typeof content === 'object' && content ? String(content.css || '') : '';
   const js = typeof content === 'object' && content ? String(content.js || '') : '';
   const monitor = `<script>
-    const reportTileFailure = () => parent.postMessage({type:'hermes:tile-failed'}, '*');
+    let _tileFailed = false;
+    const reportTileFailure = () => {
+      if (_tileFailed) return;
+      _tileFailed = true;
+      parent.postMessage({type:'hermes:tile-failed'}, '*');
+    };
+    const hasVisibleVisual = () => {
+      if ((document.body?.innerText || '').trim().length > 0) return true;
+      for (const m of document.querySelectorAll('img')) {
+        if (m.complete && m.naturalWidth > 0 && getComputedStyle(m).display !== 'none') return true;
+      }
+      for (const v of document.querySelectorAll('video')) {
+        if (v.readyState >= 2 && getComputedStyle(v).display !== 'none') return true;
+      }
+      for (const c of document.querySelectorAll('canvas')) {
+        if (c.width > 0 && c.height > 0 && getComputedStyle(c).display !== 'none') return true;
+      }
+      for (const s of document.querySelectorAll('svg')) {
+        if (s.childElementCount > 0 && getComputedStyle(s).display !== 'none') return true;
+      }
+      if (typeof document.getAnimations === 'function' && document.getAnimations().length > 0) return true;
+      return false;
+    };
+    let _blankTimer = null;
+    const scheduleBlankCheck = (delay = 4500, allowRetry = true) => {
+      clearTimeout(_blankTimer);
+      _blankTimer = setTimeout(() => {
+        if (_tileFailed || hasVisibleVisual()) return;
+        const stillLoadingMedia = [...document.querySelectorAll('img,video')].some(m =>
+          m.tagName === 'IMG' ? (m.getAttribute('src') && !m.complete) : (m.getAttribute('src') && m.networkState === 2)
+        );
+        if (stillLoadingMedia && allowRetry) {
+          scheduleBlankCheck(4000, false);
+          return;
+        }
+        reportTileFailure();
+      }, delay);
+    };
+    window.addEventListener('load', () => scheduleBlankCheck(4500, true));
+    window.addEventListener('hermes:data', () => { _tileFailed = false; scheduleBlankCheck(4500, true); });
     window.addEventListener('error', e => {
       if (e instanceof ErrorEvent) reportTileFailure();
       else if (e.target?.matches?.('img,video,audio')) {

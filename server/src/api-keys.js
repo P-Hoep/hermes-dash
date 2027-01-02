@@ -23,8 +23,20 @@ export const API_KEY_CATALOG = [
   {
     envVar: 'PIXABAY_API_KEY',
     label: 'Pixabay API Key',
-    hint: 'Free key at pixabay.com/api/docs — unlocks looping HD Video Live Tiles (and boosts Photo tiles).',
-    tiles: ['auto-video-tile'],
+    hint: 'Free key at pixabay.com/api/docs — unlocks looping HD Video & ASCII Photo Live Tiles (and boosts Photo tiles).',
+    tiles: ['auto-video-tile', 'auto-ascii-photo-tile'],
+  },
+  {
+    envVar: 'UNSPLASH_ACCESS_KEY',
+    label: 'Unsplash Access Key',
+    hint: 'Optional photo API key at unsplash.com/developers — unlocks ASCII Photo Live Tiles & high-res photo search.',
+    tiles: ['auto-ascii-photo-tile'],
+  },
+  {
+    envVar: 'PEXELS_API_KEY',
+    label: 'Pexels API Key',
+    hint: 'Optional photo API key at pexels.com/api — unlocks ASCII Photo Live Tiles & high-res photo search.',
+    tiles: ['auto-ascii-photo-tile'],
   },
   {
     envVar: 'TMDB_API_KEY',
@@ -146,8 +158,15 @@ export function isKeyConfigured(envVar) {
   return Boolean(String(process.env[envVar] || '').trim());
 }
 
+// Tiles unlocked when ANY ONE of their listed keys is configured (rather than requiring all of them)
+const ANY_KEY_TILES = new Set(['auto-ascii-photo-tile']);
+
 export function getMissingKeysForTile(slug) {
-  const reqs = REQUIRED_KEYS_BY_TILE.get(String(slug || '')) || [];
+  const key = String(slug || '');
+  const reqs = REQUIRED_KEYS_BY_TILE.get(key) || [];
+  if (ANY_KEY_TILES.has(key) && reqs.some((entry) => isKeyConfigured(entry.envVar))) {
+    return [];
+  }
   return reqs
     .filter((entry) => !isKeyConfigured(entry.envVar))
     .map((entry) => ({ envVar: entry.envVar, label: entry.label }));

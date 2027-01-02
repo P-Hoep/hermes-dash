@@ -1936,6 +1936,15 @@ const RETIRED_STATIC_SLUGS = new Set([
   'weather-7day-forecast',
   'news-ticker-headlines',
   'sports-live-scoreboard',
+  'delayed-jobs-board',
+  'download-filing-guard',
+  'voice-memory-profile',
+  'voice-choice-board',
+  'misheard-name-resolver',
+  'speaker-health-map',
+  'library-bridge-health',
+  'automation-repairs-health',
+  'entry-lock-timeline',
 ]);
 
 for (const [name, rawList] of files) {

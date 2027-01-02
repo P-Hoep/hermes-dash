@@ -1,5 +1,6 @@
 // Hermes Display Quick Ask — background service worker.
-// Sends silent queries to the same /api/ask-hermes endpoint used by the website's Ask button.
+// Submits silent queries as resumable server-side jobs so long Hermes tasks keep
+// running even when the popup closes or the MV3 service worker is suspended.
 
 const DEFAULT_TIMEOUT_MS = 100000;
 
@@ -70,17 +71,19 @@ async function testConnection(config) {
     return { ok: false, error: result.data?.error || result.error || `HTTP ${result.status || 'error'}` };
   }
   const auth = result.data || {};
-  if (!auth.authenticated) return { ok: false, error: 'Authentication failed. Check username/password or token.' };
+  if (!auth.authenticated) {
+    return { ok: false, error: 'Authentication failed. Check username/password or token.' };
+  }
   return { ok: true, user: auth.user || 'viewer', method: auth.method || '' };
 }
 
-async function askHermes(config, query) {
+async function startAsk(config, query) {
   const q = String(query || '').trim();
   if (!q) return { ok: false, error: 'Type a question first.' };
   const result = await hermesFetch(config, '/api/ask-hermes', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: q }),
+    body: JSON.stringify({ query: q, async: true }),
   });
   if (!result.ok) {
     if (result.status === 401) {
@@ -88,13 +91,77 @@ async function askHermes(config, query) {
     }
     return { ok: false, error: result.data?.error || result.error || `HTTP ${result.status || 'error'}` };
   }
-  if (result.data?.ok === false) {
-    return { ok: false, error: result.data.error || 'Hermes returned an error.' };
+  const data = result.data || {};
+  if (data.ok === false) {
+    return { ok: false, error: data.error || 'Hermes returned an error.' };
+  }
+  const jobId = String(data.jobId || data.id || '');
+  if (data.status === 'done') {
+    return {
+      ok: true,
+      done: true,
+      status: 'done',
+      answer: String(data.answer || '').trim() || '(Hermes replied without text)',
+      revision: data.revision ?? null,
+      query: q,
+      jobId: jobId || null,
+    };
+  }
+  if (!jobId) {
+    return { ok: false, error: 'Server accepted the query but did not return a job id.' };
   }
   return {
     ok: true,
-    answer: String(result.data?.answer || '').trim() || '(Hermes replied without text)',
-    revision: result.data?.revision ?? null,
+    pending: true,
+    status: data.status || 'running',
+    jobId,
+    query: q,
+    revision: data.revision ?? null,
+    startedAt: Date.now(),
+  };
+}
+
+async function pollAsk(config, jobId) {
+  const id = String(jobId || '').trim();
+  if (!id) return { ok: false, done: true, status: 'error', error: 'Missing job id.' };
+  const result = await hermesFetch(config, `/api/ask-hermes/jobs/${encodeURIComponent(id)}`, { method: 'GET' });
+  if (!result.ok) {
+    const status = result.status || 0;
+    return {
+      ok: false,
+      done: status === 404 || status === 401 || status === 403,
+      status: status || 'network',
+      error: result.data?.error || result.error || `HTTP ${status || 'error'}`,
+    };
+  }
+  const data = result.data || {};
+  if (data.status === 'done') {
+    return {
+      ok: true,
+      done: true,
+      status: 'done',
+      answer: String(data.answer || '').trim() || '(Hermes replied without text)',
+      revision: data.revision ?? null,
+      query: data.query || '',
+      jobId: id,
+    };
+  }
+  if (data.status === 'error') {
+    return {
+      ok: false,
+      done: true,
+      status: 'error',
+      error: data.error || 'Hermes returned an error.',
+      jobId: id,
+    };
+  }
+  return {
+    ok: true,
+    pending: true,
+    status: data.status || 'running',
+    query: data.query || '',
+    revision: data.revision ?? null,
+    jobId: id,
   };
 }
 
@@ -109,8 +176,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   if (message.type === 'HERMES_ASK') {
     chrome.storage.local.get(['hermesDisplayConfig']).then((stored) => {
-      const config = stored.hermesDisplayConfig || {};
-      askHermes(config, message.query).then(sendResponse);
+      const config = message.config || stored.hermesDisplayConfig || {};
+      startAsk(config, message.query).then(sendResponse);
+    });
+    return true;
+  }
+  if (message.type === 'HERMES_POLL') {
+    chrome.storage.local.get(['hermesDisplayConfig']).then((stored) => {
+      const config = message.config || stored.hermesDisplayConfig || {};
+      pollAsk(config, message.jobId).then(sendResponse);
     });
     return true;
   }
