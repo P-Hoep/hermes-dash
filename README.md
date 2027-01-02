@@ -58,6 +58,30 @@ All screenshots below were composed live on a 1080p Google TV by Hermes Agent vi
 | :---: | :---: |
 | ![Space and Science Board](docs/screenshots/space-science.jpg) | ![Festive Shaders Board](docs/screenshots/festive-shaders.jpg) |
 
+### Visual Effect Overlay Layers (`trigger_effect`)
+
+Small previews of the transient visual effect layers Hermes can overlay on any themed board:
+
+| Confetti | Fireworks | Sparkles | Snow | Rain |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/effect-confetti.jpg" width="180" alt="Confetti effect overlay"> | <img src="docs/screenshots/effect-fireworks.jpg" width="180" alt="Fireworks effect overlay"> | <img src="docs/screenshots/effect-sparkles.jpg" width="180" alt="Sparkles effect overlay"> | <img src="docs/screenshots/effect-snow.jpg" width="180" alt="Snow effect overlay"> | <img src="docs/screenshots/effect-rain.jpg" width="180" alt="Rain effect overlay"> |
+
+| Hearts | Pulse | Flash | Spotlight | Matrix Burst |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/effect-hearts.jpg" width="180" alt="Hearts effect overlay"> | <img src="docs/screenshots/effect-pulse.jpg" width="180" alt="Pulse effect overlay"> | <img src="docs/screenshots/effect-flash.jpg" width="180" alt="Flash effect overlay"> | <img src="docs/screenshots/effect-spotlight.jpg" width="180" alt="Spotlight effect overlay"> | <img src="docs/screenshots/effect-matrix_burst.jpg" width="180" alt="Matrix burst effect overlay"> |
+
+### Theme Color Overlay Layers
+
+Global or per-device color profiles that overlay the entire wall and always win on that display:
+
+| Night Vision Red | Phosphor Green | Cyber Vivid | Nordic Cool | Warm Sepia | Cozy Amber |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/theme-night-red.jpg" width="150" alt="Night Vision Red theme layer"> | <img src="docs/screenshots/theme-phosphor-green.jpg" width="150" alt="Phosphor Green theme layer"> | <img src="docs/screenshots/theme-cyber-vivid.jpg" width="150" alt="Cyber Vivid theme layer"> | <img src="docs/screenshots/theme-nordic-cool.jpg" width="150" alt="Nordic Cool theme layer"> | <img src="docs/screenshots/theme-sepia.jpg" width="150" alt="Warm Sepia theme layer"> | <img src="docs/screenshots/theme-warm-amber.jpg" width="150" alt="Cozy Amber theme layer"> |
+
+| Black & White | Inverted | B&W + Inverted | Soft Matte | High Contrast |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/theme-grayscale.jpg" width="150" alt="Grayscale theme layer"> | <img src="docs/screenshots/theme-invert.jpg" width="150" alt="Inverted theme layer"> | <img src="docs/screenshots/theme-grayscale-invert.jpg" width="150" alt="Grayscale Invert theme layer"> | <img src="docs/screenshots/theme-muted-matte.jpg" width="150" alt="Soft Matte theme layer"> | <img src="docs/screenshots/theme-high-contrast.jpg" width="150" alt="High Contrast theme layer"> |
+
 ---
 
 ## Highlights

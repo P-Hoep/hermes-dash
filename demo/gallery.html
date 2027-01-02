@@ -19,6 +19,10 @@
     h2 { margin: 40px 0 8px; font-size: 24px; }
     .lead { color: #94a3b8; max-width: 860px; margin: 0 0 24px; font-size: 15.5px; }
     .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .shots.small { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+    .shots.small .shot figcaption { padding: 8px 10px; }
+    .shots.small .shot figcaption strong { font-size: 13px; }
+    .shots.small .shot figcaption span { font-size: 11px; }
     .shot { margin: 0; background: #0f172a; border: 1px solid rgba(255,255,255,0.1); overflow: hidden; }
     .shot img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #020617; }
     .shot figcaption { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; }
@@ -55,14 +59,14 @@
       </nav>
     </header>
     <h1>Tile Showcase &amp; Screenshots</h1>
-    <p class="lead">A visual tour of the edge-to-edge Windows Live Tiles wall: live homelab MCP monitors, 16 thinking animations, weather &amp; markets, pixel companions, charts, study tiles, reference cards, and agent-authored tiles. The interactive demo cycles through 9 live layouts in the browser.</p>
+    <p class="lead">A visual tour of the edge-to-edge Windows Live Tiles wall: live homelab MCP monitors, 16 thinking animations, weather &amp; markets, pixel companions, charts, study tiles, reference cards, agent-authored tiles, 10 triggerable effect overlay layers, and 11 theme color-filter layers.</p>
     <h2>Live Boards</h2>
     <section class="shots">
 <figure class="shot"><a href="/screenshots/conway-life-svg.png" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/conway-life-svg.png" alt="Conway's Game of Life + SVG Diagram"></a><figcaption><strong>Conway's Game of Life + SVG Diagram</strong><span>Cellular automata and on-the-fly SVG.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/festive-shaders.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/festive-shaders.jpg" alt="Seasonal Pixel Holidays &amp; Shaders"></a><figcaption><strong>Seasonal Pixel Holidays &amp; Shaders</strong><span>New Year, Halloween, Christmas pixel art, tunnel/lava shaders, and HighLife.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/glance-charts.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/glance-charts.jpg" alt="Glance Utilities &amp; Charts"></a><figcaption><strong>Glance Utilities &amp; Charts</strong><span>Analog/world clocks, calendar, week progress, plus line, bar, donut, and area charts.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/homelab-mcp.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/homelab-mcp.jpg" alt="Live Homelab MCP Board"></a><figcaption><strong>Live Homelab MCP Board</strong><span>Beszel CPU/RAM, Home Assistant smart plugs, Docker fleet, router status, and Firecrawl summary.</span></figcaption></figure>
-<figure class="shot"><a href="/screenshots/mosaic-pixel.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/mosaic-pixel.jpg" alt="mosaic pixel"></a><figcaption><strong>mosaic pixel</strong><span></span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/mosaic-pixel.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/mosaic-pixel.jpg" alt="mosaic pixel"></a><figcaption><strong>mosaic pixel</strong></figcaption></figure>
 <figure class="shot"><a href="/screenshots/new-years-6x4.png" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/new-years-6x4.png" alt="New Year's Eve Cocktail, Recipe &amp; Timers"></a><figcaption><strong>New Year's Eve Cocktail, Recipe &amp; Timers</strong><span>Live TV capture composed by Hermes Agent.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/octopus-joke-6x4.png" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/octopus-joke-6x4.png" alt="Octopus, YouTube, Jeopardy! &amp; Jokes"></a><figcaption><strong>Octopus, YouTube, Jeopardy! &amp; Jokes</strong><span>Live TV capture composed by Hermes Agent.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/pixel-canvas-showcase.png" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/pixel-canvas-showcase.png" alt="Custom Pixel Art Canvas"></a><figcaption><strong>Custom Pixel Art Canvas</strong><span>live-pixel-canvas showcase.</span></figcaption></figure>
@@ -73,6 +77,35 @@
 <figure class="shot"><a href="/screenshots/thinking-animations-16.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/thinking-animations-16.jpg" alt="16 Thinking Animations"></a><figcaption><strong>16 Thinking Animations</strong><span>Conway, psychedelic pixels, paper tunnel, warp flight, pixel Julia, switchboard, and every other animated thinking scene.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/travel-reference.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/travel-reference.jpg" alt="Itinerary, Recipe, Flashcards &amp; Reference"></a><figcaption><strong>Itinerary, Recipe, Flashcards &amp; Reference</strong><span>Hermes answer, recipe steps, study deck, Wikipedia card, and dictionary word tiles.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/world-markets.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/world-markets.jpg" alt="World, Weather, Markets &amp; Sports"></a><figcaption><strong>World, Weather, Markets &amp; Sports</strong><span>Weather, crypto, NFL scoreboard, drive time, history, LLM response, and cellular automata.</span></figcaption></figure>
+    </section>
+    <h2>Visual Effect Overlay Layers</h2>
+    <p class="lead">Transient full-screen effect overlays triggered by <code>trigger_effect</code> over any themed board — particle layers (confetti, fireworks, sparkles, snow, rain, hearts, matrix burst, spotlight) and screen overlays (pulse, flash).</p>
+    <section class="shots small">
+<figure class="shot"><a href="/screenshots/effect-confetti.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/effect-confetti.jpg" alt="Confetti"></a><figcaption><strong>Confetti</strong><span>Transient trigger_effect overlay</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/effect-fireworks.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/effect-fireworks.jpg" alt="Fireworks"></a><figcaption><strong>Fireworks</strong><span>Transient trigger_effect overlay</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/effect-flash.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/effect-flash.jpg" alt="Flash"></a><figcaption><strong>Flash</strong><span>Transient trigger_effect overlay</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/effect-hearts.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/effect-hearts.jpg" alt="Hearts"></a><figcaption><strong>Hearts</strong><span>Transient trigger_effect overlay</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/effect-matrix_burst.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/effect-matrix_burst.jpg" alt="Matrix Burst"></a><figcaption><strong>Matrix Burst</strong><span>Transient trigger_effect overlay</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/effect-pulse.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/effect-pulse.jpg" alt="Pulse"></a><figcaption><strong>Pulse</strong><span>Transient trigger_effect overlay</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/effect-rain.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/effect-rain.jpg" alt="Rain"></a><figcaption><strong>Rain</strong><span>Transient trigger_effect overlay</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/effect-snow.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/effect-snow.jpg" alt="Snow"></a><figcaption><strong>Snow</strong><span>Transient trigger_effect overlay</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/effect-sparkles.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/effect-sparkles.jpg" alt="Sparkles"></a><figcaption><strong>Sparkles</strong><span>Transient trigger_effect overlay</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/effect-spotlight.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/effect-spotlight.jpg" alt="Spotlight"></a><figcaption><strong>Spotlight</strong><span>Transient trigger_effect overlay</span></figcaption></figure>
+    </section>
+    <h2>Theme Color Overlay Layers</h2>
+    <p class="lead">Whole-wall color profile layers applied globally by Hermes or per device, always overriding the global palette: monochrome, inversion, sepia/amber, night vision, cool nordic, vivid cyber, matte and phosphor green.</p>
+    <section class="shots small">
+<figure class="shot"><a href="/screenshots/theme-cyber-vivid.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/theme-cyber-vivid.jpg" alt="Cyber Vivid"></a><figcaption><strong>Cyber Vivid</strong><span>Global / per-device color profile</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/theme-grayscale-invert.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/theme-grayscale-invert.jpg" alt="B&amp;W + Inverted"></a><figcaption><strong>B&amp;W + Inverted</strong><span>Global / per-device color profile</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/theme-grayscale.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/theme-grayscale.jpg" alt="Black &amp; White"></a><figcaption><strong>Black &amp; White</strong><span>Global / per-device color profile</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/theme-high-contrast.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/theme-high-contrast.jpg" alt="High Contrast"></a><figcaption><strong>High Contrast</strong><span>Global / per-device color profile</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/theme-invert.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/theme-invert.jpg" alt="Inverted"></a><figcaption><strong>Inverted</strong><span>Global / per-device color profile</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/theme-muted-matte.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/theme-muted-matte.jpg" alt="Soft Matte"></a><figcaption><strong>Soft Matte</strong><span>Global / per-device color profile</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/theme-night-red.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/theme-night-red.jpg" alt="Night Vision Red"></a><figcaption><strong>Night Vision Red</strong><span>Global / per-device color profile</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/theme-nordic-cool.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/theme-nordic-cool.jpg" alt="Nordic Cool"></a><figcaption><strong>Nordic Cool</strong><span>Global / per-device color profile</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/theme-phosphor-green.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/theme-phosphor-green.jpg" alt="Phosphor Green"></a><figcaption><strong>Phosphor Green</strong><span>Global / per-device color profile</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/theme-sepia.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/theme-sepia.jpg" alt="Warm Sepia"></a><figcaption><strong>Warm Sepia</strong><span>Global / per-device color profile</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/theme-warm-amber.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/theme-warm-amber.jpg" alt="Cozy Amber"></a><figcaption><strong>Cozy Amber</strong><span>Global / per-device color profile</span></figcaption></figure>
     </section>
     <h2>Tile Catalog</h2>
     <div class="toolbar">

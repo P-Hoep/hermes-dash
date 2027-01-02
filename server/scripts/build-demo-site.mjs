@@ -891,11 +891,47 @@ const SHOT_CAPTIONS = {
   'conway-life-svg.png': ['Conway\'s Game of Life + SVG Diagram', 'Cellular automata and on-the-fly SVG.'],
   'pixel-canvas-showcase.png': ['Custom Pixel Art Canvas', 'live-pixel-canvas showcase.'],
 };
+const EFFECT_LABELS = {
+  'effect-confetti.jpg': 'Confetti',
+  'effect-fireworks.jpg': 'Fireworks',
+  'effect-sparkles.jpg': 'Sparkles',
+  'effect-snow.jpg': 'Snow',
+  'effect-rain.jpg': 'Rain',
+  'effect-hearts.jpg': 'Hearts',
+  'effect-pulse.jpg': 'Pulse',
+  'effect-flash.jpg': 'Flash',
+  'effect-spotlight.jpg': 'Spotlight',
+  'effect-matrix_burst.jpg': 'Matrix Burst',
+};
+const THEME_LABELS = {
+  'theme-grayscale.jpg': 'Black & White',
+  'theme-invert.jpg': 'Inverted',
+  'theme-grayscale-invert.jpg': 'B&W + Inverted',
+  'theme-sepia.jpg': 'Warm Sepia',
+  'theme-warm-amber.jpg': 'Cozy Amber',
+  'theme-night-red.jpg': 'Night Vision Red',
+  'theme-nordic-cool.jpg': 'Nordic Cool',
+  'theme-cyber-vivid.jpg': 'Cyber Vivid',
+  'theme-muted-matte.jpg': 'Soft Matte',
+  'theme-high-contrast.jpg': 'High Contrast',
+  'theme-phosphor-green.jpg': 'Phosphor Green',
+};
 const escAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const shotCards = screenshotFiles.map((file) => {
+const boardFiles = screenshotFiles.filter((f) => !f.startsWith('effect-') && !f.startsWith('theme-'));
+const effectFiles = screenshotFiles.filter((f) => f.startsWith('effect-'));
+const themeFiles = screenshotFiles.filter((f) => f.startsWith('theme-'));
+const shotCard = (file, title, description = '', small = false) =>
+  `<figure class="shot"><a href="/screenshots/${encodeURIComponent(file)}" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/${encodeURIComponent(file)}" alt="${escAttr(title)}"></a><figcaption><strong>${escHtml(title)}</strong>${description ? `<span>${escHtml(description)}</span>` : ''}</figcaption></figure>`;
+const shotCards = boardFiles.map((file) => {
   const meta = SHOT_CAPTIONS[file] || [file.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), ''];
-  return `<figure class="shot"><a href="/screenshots/${encodeURIComponent(file)}" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/${encodeURIComponent(file)}" alt="${escAttr(meta[0])}"></a><figcaption><strong>${escHtml(meta[0])}</strong><span>${escHtml(meta[1])}</span></figcaption></figure>`;
+  return shotCard(file, meta[0], meta[1]);
 }).join('\n');
+const effectCards = effectFiles.map((file) =>
+  shotCard(file, EFFECT_LABELS[file] || file.replace(/^effect-|\.jpg$/g, '').replace(/[-_]+/g, ' '), 'Transient trigger_effect overlay')
+).join('\n');
+const themeCards = themeFiles.map((file) =>
+  shotCard(file, THEME_LABELS[file] || file.replace(/^theme-|\.jpg$/g, '').replace(/[-_]+/g, ' '), 'Global / per-device color profile')
+).join('\n');
 
 const catalogTiles = [...artifactList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 const catalogCards = catalogTiles.map((t) => {
@@ -929,6 +965,10 @@ const galleryHtml = `<!doctype html>
     h2 { margin: 40px 0 8px; font-size: 24px; }
     .lead { color: #94a3b8; max-width: 860px; margin: 0 0 24px; font-size: 15.5px; }
     .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .shots.small { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+    .shots.small .shot figcaption { padding: 8px 10px; }
+    .shots.small .shot figcaption strong { font-size: 13px; }
+    .shots.small .shot figcaption span { font-size: 11px; }
     .shot { margin: 0; background: #0f172a; border: 1px solid rgba(255,255,255,0.1); overflow: hidden; }
     .shot img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #020617; }
     .shot figcaption { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; }
@@ -965,10 +1005,20 @@ const galleryHtml = `<!doctype html>
       </nav>
     </header>
     <h1>Tile Showcase &amp; Screenshots</h1>
-    <p class="lead">A visual tour of the edge-to-edge Windows Live Tiles wall: live homelab MCP monitors, 16 thinking animations, weather &amp; markets, pixel companions, charts, study tiles, reference cards, and agent-authored tiles. The interactive demo cycles through ${DEMO_SCENES.length} live layouts in the browser.</p>
+    <p class="lead">A visual tour of the edge-to-edge Windows Live Tiles wall: live homelab MCP monitors, 16 thinking animations, weather &amp; markets, pixel companions, charts, study tiles, reference cards, agent-authored tiles, ${effectFiles.length} triggerable effect overlay layers, and ${themeFiles.length} theme color-filter layers.</p>
     <h2>Live Boards</h2>
     <section class="shots">
 ${shotCards}
+    </section>
+    <h2>Visual Effect Overlay Layers</h2>
+    <p class="lead">Transient full-screen effect overlays triggered by <code>trigger_effect</code> over any themed board — particle layers (confetti, fireworks, sparkles, snow, rain, hearts, matrix burst, spotlight) and screen overlays (pulse, flash).</p>
+    <section class="shots small">
+${effectCards}
+    </section>
+    <h2>Theme Color Overlay Layers</h2>
+    <p class="lead">Whole-wall color profile layers applied globally by Hermes or per device, always overriding the global palette: monochrome, inversion, sepia/amber, night vision, cool nordic, vivid cyber, matte and phosphor green.</p>
+    <section class="shots small">
+${themeCards}
     </section>
     <h2>Tile Catalog</h2>
     <div class="toolbar">
