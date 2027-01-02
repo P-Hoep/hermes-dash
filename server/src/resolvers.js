@@ -1215,6 +1215,8 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
           'mcp-smart-plugs-live': { service: 'smart_plugs', interval: 15 },
           'mcp-music-assistant-live': { service: 'music_assistant', interval: 15 },
           'mcp-beszel-live': { service: 'beszel', interval: 15 },
+          'mcp-jackett-search-tile': { service: 'jackett', interval: 60 },
+          'mcp-docker-logs-tile': { service: 'docker_logs', interval: 30 },
         };
         const spec = mcpAutoMap[slug];
         if (spec) {
@@ -1252,6 +1254,8 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
         'music-queue-speakers': { service: 'music_assistant', interval: 15 },
         'mcp-beszel-live': { service: 'beszel', interval: 15 },
         'homelab-server-telemetry': { service: 'beszel', interval: 15 },
+        'mcp-jackett-search-tile': { service: 'jackett', interval: 60 },
+        'mcp-docker-logs-tile': { service: 'docker_logs', interval: 30 },
       };
       const binding = mcpAutoMap[slug];
       const hasManualData = Object.keys(out).filter((k) => k !== 'intervalSeconds').length > 0;

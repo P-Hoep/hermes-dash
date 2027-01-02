@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { config } from './config.js';
 import { renderWebpageSnapshot } from './webpage.js';
+import { resolveExtendedAutoTiles } from './resolvers-extended.js';
 
 async function fetchTimeout(url, options = {}, timeoutMs = 8000) {
   const ctrl = new AbortController();
@@ -1066,6 +1067,9 @@ export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAd
         scrapedAt: new Date().toISOString(),
       });
     }
+    return true;
+  }
+  if (await resolveExtendedAutoTiles(store, { cacheRemoteImage, geocodeAddress, searchAndCacheMedia }, slug, out)) {
     return true;
   }
   return false;

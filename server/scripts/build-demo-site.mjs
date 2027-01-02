@@ -81,6 +81,14 @@ const HISTORY_ART = svgDataUri(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="640" height="400" fill="url(#bg)"/><circle cx="490" cy="120" r="78" fill="#f59e0b" opacity="0.22"/><path d="M0 290 L120 220 L240 260 L380 180 L510 245 L640 190 L640 400 L0 400 Z" fill="#334155" opacity="0.6"/></svg>'
 );
 
+const MUSEUM_ART = svgDataUri(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0c1d4a"/><stop offset="55%" stop-color="#1e3a8a"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient></defs><rect width="800" height="520" fill="url(#sky)"/><circle cx="650" cy="115" r="56" fill="#fde047" opacity="0.92"/><circle cx="650" cy="115" r="88" fill="#facc15" opacity="0.22"/><path d="M40 190 Q210 90 380 190 T740 165" fill="none" stroke="#93c5fd" stroke-width="26" stroke-linecap="round" opacity="0.55"/><path d="M80 240 Q260 155 430 245 T760 215" fill="none" stroke="#fde68a" stroke-width="14" stroke-linecap="round" opacity="0.6"/><path d="M0 375 Q220 300 440 355 T800 325 L800 520 L0 520 Z" fill="#0f172a"/><path d="M120 520 L150 250 Q168 205 182 260 L205 520 Z" fill="#090d16"/></svg>'
+);
+
+const JP_FLAG = svgDataUri(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 213"><rect width="320" height="213" fill="#ffffff"/><circle cx="160" cy="106.5" r="62" fill="#bc002d"/></svg>'
+);
+
 const NOW_ISO = new Date().toISOString();
 
 const DEMO_SCENES = [
@@ -500,6 +508,310 @@ const DEMO_SCENES = [
       { slot: 'word', colSpan: 1, rowSpan: 1, slug: 'auto-word-tile', data: { word: 'itinerary', phonetic: '/aɪˈtɪnəreri/', partOfSpeech: 'noun', definition: 'A planned route or journey; a detailed plan for a trip.' } },
     ],
   },
+  // 10) Extended Zero-Key Live Data & Homelab Telemetry (6x4)
+  {
+    id: 'demo_extended_live_data',
+    title: 'Zero-Key Live APIs: Art Museum, Flight Radar, AQI, GitHub, HN & MCP (6×4)',
+    palette: 'obsidian',
+    layout: 'dashboard',
+    columns: 6,
+    rows: 4,
+    gap: 8,
+    padding: 0,
+    slots: [
+      {
+        slot: 'art',
+        colSpan: 2,
+        rowSpan: 2,
+        slug: 'auto-art-museum-tile',
+        data: {
+          title: 'The Starry Night (Study)',
+          artist: 'Vincent van Gogh (1853–1890)',
+          year: '1889',
+          medium: 'Oil on canvas',
+          origin: 'Saint-Rémy-de-Provence',
+          museum: 'Art Institute / Met Open Access',
+          imageUrl: MUSEUM_ART,
+        },
+      },
+      {
+        slot: 'radar',
+        colSpan: 2,
+        rowSpan: 2,
+        slug: 'auto-flight-radar-tile',
+        data: {
+          location: 'Chicago',
+          radiusKm: 160,
+          count: 8,
+          status: 'LIVE',
+          flights: [
+            { callsign: 'UAL2857', country: 'United States', altFt: 9650, speedKt: 273, heading: 292, dx: -0.18, dy: -0.12 },
+            { callsign: 'JBU1524', country: 'United States', altFt: 35000, speedKt: 530, heading: 85, dx: 0.34, dy: -0.24 },
+            { callsign: 'THY6019', country: 'Turkey', altFt: 10700, speedKt: 355, heading: 140, dx: 0.22, dy: 0.38 },
+            { callsign: 'DAL507', country: 'United States', altFt: 24400, speedKt: 448, heading: 220, dx: -0.52, dy: 0.28 },
+            { callsign: 'FFT4789', country: 'United States', altFt: 12900, speedKt: 312, heading: 45, dx: 0.56, dy: 0.14 },
+          ],
+          updatedAt: NOW_ISO,
+        },
+      },
+      {
+        slot: 'aqi',
+        colSpan: 2,
+        rowSpan: 1,
+        slug: 'auto-aqi-pollen-tile',
+        data: {
+          location: 'Chicago',
+          aqi: 42,
+          category: 'GOOD',
+          tone: 'good',
+          pm25: 4.1,
+          pm10: 7.4,
+          ozone: 48,
+          uv: 2.4,
+          hourly: [
+            { hour: '10:00', aqi: 42, uv: 2.4 },
+            { hour: '11:00', aqi: 40, uv: 3.1 },
+            { hour: '12:00', aqi: 38, uv: 3.6 },
+            { hour: '13:00', aqi: 36, uv: 3.2 },
+          ],
+          updatedAt: NOW_ISO,
+        },
+      },
+      {
+        slot: 'country',
+        colSpan: 2,
+        rowSpan: 1,
+        slug: 'auto-country-tile',
+        data: {
+          name: 'Japan',
+          officialName: 'Japan',
+          code: 'JP',
+          capital: 'Tokyo',
+          population: '123.4M',
+          areaKm2: '377,930',
+          region: 'Eastern Asia · Asia',
+          currencies: 'Japanese yen (¥)',
+          languages: 'Japanese',
+          timezone: 'UTC+09:00',
+          flagUrl: JP_FLAG,
+        },
+      },
+      {
+        slot: 'github',
+        colSpan: 2,
+        rowSpan: 2,
+        slug: 'auto-github-repo-tile',
+        data: {
+          repo: 'ollama/ollama',
+          fullName: 'ollama/ollama',
+          owner: 'ollama',
+          name: 'ollama',
+          description: 'Get up and running with Llama, Qwen, DeepSeek, Gemma and local open-weight models.',
+          language: 'Go',
+          stars: '192.2k',
+          forks: '20.1k',
+          issues: '5.4k',
+          license: 'MIT',
+          latestRelease: 'v0.40.26',
+        },
+      },
+      {
+        slot: 'hn',
+        colSpan: 2,
+        rowSpan: 2,
+        slug: 'auto-hackernews-tile',
+        data: {
+          feed: 'top',
+          label: 'HACKER NEWS · TOP',
+          stories: [
+            { title: 'Show HN: Self-Hosted Windows Live Tiles Wall Controlled Over MCP', points: 427, comments: 118, author: 'homelab_dev', domain: 'github.com' },
+            { title: 'Ask HN: What tools are you using to run local AI agents at home?', points: 312, comments: 204, author: 'local_llm', domain: 'news.ycombinator.com' },
+            { title: 'Zero-Dependency HTML5 Canvas Shaders for Low-Power TV WebViews', points: 268, comments: 64, author: 'graphics_eng', domain: 'blog.example.org' },
+          ],
+          updatedAt: NOW_ISO,
+        },
+      },
+      {
+        slot: 'dlogs',
+        colSpan: 2,
+        rowSpan: 1,
+        slug: 'mcp-docker-logs-tile',
+        data: {
+          view: 'errors',
+          mcpView: {
+            view: 'errors',
+            viewTitle: 'RECENT DOCKER ERRORS',
+            badge: '3 RECENT',
+            rows: [
+              { left: 'reverse-proxy', right: 'upstream reset retry ok', tone: 'warn' },
+              { left: 'vector-store', right: 'compaction finished 140ms', tone: 'ok' },
+              { left: 'hermes-agent', right: 'tool reconnect recovered', tone: 'warn' },
+            ],
+            footer: 'Loki 1h Error Tail',
+            updatedAt: NOW_ISO,
+          },
+        },
+      },
+      {
+        slot: 'jackett',
+        colSpan: 2,
+        rowSpan: 1,
+        slug: 'mcp-jackett-search-tile',
+        data: {
+          query: 'ubuntu',
+          mcpView: {
+            view: 'search',
+            viewTitle: 'JACKETT: UBUNTU',
+            badge: '497 HITS',
+            rows: [
+              { left: 'ubuntu-26.10-desktop-amd64.iso', right: '19792 S · 6.20 GiB', tone: 'ok' },
+              { left: 'ubuntu-26.10-live-server-amd64.iso', right: '17566 S · 2.70 GiB', tone: 'ok' },
+              { left: 'xubuntu-26.10-desktop-amd64.iso', right: '1180 S · 4.90 GiB', tone: 'ok' },
+            ],
+            footer: 'Top tracker: LinuxTracker',
+            updatedAt: NOW_ISO,
+          },
+        },
+      },
+    ],
+  },
+  // 11) Decision Boards, Timelines, Checklists, ASCII Table & ASCII Clock (6x4)
+  {
+    id: 'demo_extended_structured',
+    title: 'Comparisons, Timelines, Pros & Cons, Checklists & Terminal Tools (6×4)',
+    palette: 'metro',
+    layout: 'dashboard',
+    columns: 6,
+    rows: 4,
+    gap: 8,
+    padding: 0,
+    slots: [
+      {
+        slot: 'vs',
+        colSpan: 2,
+        rowSpan: 2,
+        slug: 'comparison-versus-tile',
+        data: {
+          title: 'LOCAL AI WORKSTATION',
+          left: { name: 'Mac Studio M4', badge: 'UNIFIED' },
+          right: { name: 'RTX 5090 Rig', badge: 'DISCRETE' },
+          rows: [
+            { label: 'Memory Pool', left: '128 GB Unified', right: '32 GB VRAM', winner: 'left' },
+            { label: 'Prompt Speed', left: '420 tok/s', right: '1,450 tok/s', winner: 'right' },
+            { label: 'Idle Power', left: '14 W', right: '85 W', winner: 'left' },
+            { label: '70B Models', left: 'Native Q6_K', right: 'CPU Offload', winner: 'left' },
+          ],
+          verdict: 'Mac Studio for huge LLMs & quiet wattage; RTX 5090 for max tok/s.',
+        },
+      },
+      {
+        slot: 'timeline',
+        colSpan: 2,
+        rowSpan: 2,
+        slug: 'timeline-milestones-tile',
+        data: {
+          title: 'APOLLO MOON PROGRAM',
+          subtitle: '1961 – 1972',
+          events: [
+            { date: '1961', title: 'Kennedy Lunar Mandate', detail: 'Goal set to land before decade ends', status: 'done' },
+            { date: '1968', title: 'Apollo 8 Lunar Orbit', detail: 'First crewed spacecraft around Moon', status: 'done' },
+            { date: '1969', title: 'Apollo 11 Eagle Landing', detail: 'Sea of Tranquility first footsteps', status: 'active' },
+            { date: '1972', title: 'Apollo 17 Final Mission', detail: 'Longest lunar stay & geology survey', status: 'done' },
+          ],
+        },
+      },
+      {
+        slot: 'proscons',
+        colSpan: 2,
+        rowSpan: 2,
+        slug: 'pros-cons-matrix-tile',
+        data: {
+          title: 'SELF-HOSTING HOMELAB',
+          pros: [
+            'Zero recurring cloud SaaS fees',
+            'Full privacy & local LAN speed',
+            'Custom MCP & AI automation hooks',
+          ],
+          cons: [
+            'Upfront hardware & UPS cost',
+            'You manage updates & backups',
+            'Remote access needs tunnels/VPN',
+          ],
+          verdict: 'Huge payoff for local AI, media, and home automation control.',
+        },
+      },
+      {
+        slot: 'checklist',
+        colSpan: 2,
+        rowSpan: 2,
+        slug: 'checklist-itinerary-tile',
+        data: {
+          title: 'TOKYO 4-DAY PLAN',
+          subtitle: 'SHIBUYA → KYOTO',
+          items: [
+            { time: 'Day 1', label: 'Shibuya Crossing & Meiji Shrine', done: true },
+            { time: 'Day 2', label: 'Tsukiji Market & teamLab Planets', done: true },
+            { time: 'Day 3', label: 'Akihabara arcades & ramen alley', done: false },
+            { time: 'Day 4', label: 'Shinkansen Nozomi to Kyoto', done: false },
+          ],
+        },
+      },
+      {
+        slot: 'table',
+        colSpan: 2,
+        rowSpan: 1,
+        slug: 'ascii-table-tile',
+        data: {
+          title: 'HOMELAB CLUSTER',
+          headers: ['NODE', 'CPU', 'RAM', 'ROLE'],
+          rows: [
+            ['oliver', '14%', '48G', 'MCP + Media'],
+            ['fire-tv-1', '9%', '2G', 'Living Display'],
+            ['google-tv', '11%', '3G', 'Office Display'],
+          ],
+        },
+      },
+      {
+        slot: 'aclock',
+        colSpan: 2,
+        rowSpan: 1,
+        slug: 'live-ascii-clock-tile',
+        data: { label: 'HERMES TERMINAL TIME', timezone: 'America/Chicago', showSeconds: true, hour24: false },
+      },
+      {
+        slot: 'joke',
+        colSpan: 2,
+        rowSpan: 1,
+        slug: 'auto-joke-tile',
+        data: {
+          category: 'Programming',
+          type: 'twopart',
+          setup: 'Why do programmers prefer dark mode?',
+          delivery: 'Because light attracts bugs.',
+        },
+      },
+      {
+        slot: 'jidx',
+        colSpan: 2,
+        rowSpan: 1,
+        slug: 'mcp-jackett-search-tile',
+        data: {
+          oliverMcp: {
+            jackett: {
+              configuredCount: 12,
+              healthyCount: 12,
+              updatedAt: NOW_ISO,
+              indexers: [
+                { name: 'LinuxTracker', ok: true },
+                { name: 'Internet Archive', ok: true },
+                { name: 'AudioBook Bay', ok: true },
+              ],
+            },
+          },
+        },
+      },
+    ],
+  },
 ];
 
 // 3) Build demo-data.js + demo-shim.js (pure in-memory, non-persisting!)
@@ -876,6 +1188,9 @@ fs.writeFileSync(path.join(DEMO_DIR, 'agents.html'), agentsHtml, 'utf8');
 
 // 4b) Build searchable tile showcase & screenshot gallery page
 const SHOT_CAPTIONS = {
+  'extended-live-data.jpg': ['Zero-Key Live APIs & Homelab MCP (6×4)', 'Live captures of Art Museum, OpenSky Flight Radar, Open-Meteo AQI, Country Snapshot, GitHub Repo, Hacker News, Docker Logs MCP, and Jackett Search MCP.'],
+  'extended-structured-tools.jpg': ['Comparisons, Timelines, Pros/Cons, Checklists & Terminal Tools', 'Side-by-side comparison, milestone timeline, pros & cons matrix, checklist itinerary, monospace ASCII table, live ASCII clock, JokeAPI, and Jackett indexers.'],
+  'extended-crt-amber.jpg': ['New Library Tiles in AsciiFin Amber CRT Mode', 'Client-side AsciiFin Amber CRT theme automatically styling all new decision, timeline, checklist, table, ASCII clock, joke, and Jackett tiles.'],
   'thinking-animations-16.jpg': ['16 Thinking Animations', 'Conway, psychedelic pixels, paper tunnel, warp flight, pixel Julia, switchboard, and every other animated thinking scene.'],
   'glance-charts.jpg': ['Glance Utilities & Charts', 'Analog/world clocks, calendar, week progress, plus line, bar, donut, and area charts.'],
   'travel-reference.jpg': ['Itinerary, Recipe, Flashcards & Reference', 'Hermes answer, recipe steps, study deck, Wikipedia card, and dictionary word tiles.'],

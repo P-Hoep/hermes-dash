@@ -462,17 +462,30 @@ async function resolveDockerView(view, params) {
     });
   }
   if (view === 'container' && params.container) {
-    const r = await callOliverMcp(url, 'get_container_logs', {
-      container: String(params.container),
-      ...(params.host ? { host: String(params.host) } : {}),
-      limit: 6,
-    });
-    const list = Array.isArray(r?.entries) ? r.entries : Array.isArray(r?.logs) ? r.logs : Array.isArray(r?.lines) ? r.lines : asStr(r).split('\n').filter(Boolean);
-    return makeView('container', `LOGS: ${params.container}`, {
-      badge: params.host || 'LIVE',
-      rows: list.slice(-6).reverse().map((l) => ({ left: typeof l === 'string' ? l : (l.line || l.message || asStr(l)), right: '' })),
-      footer: 'Container Log Tail',
-    });
+    const rawC = params.container;
+    const containerName = (typeof rawC === 'string'
+      ? rawC
+      : (rawC && typeof rawC === 'object' ? (rawC.container || rawC.name || rawC.id || '') : '')
+    ).toString().trim();
+    const hostName = typeof params.host === 'string' ? params.host.trim() : '';
+    if (containerName && !/^(oliver|lowrance|all|host|docker)$/i.test(containerName)) {
+      const r = await callOliverMcp(url, 'get_container_logs', {
+        container: containerName,
+        ...(hostName ? { host: hostName } : {}),
+        limit: 6,
+      });
+      const list = Array.isArray(r?.entries) ? r.entries : Array.isArray(r?.logs) ? r.logs : Array.isArray(r?.lines) ? r.lines : asStr(r).split('\n').filter(Boolean);
+      const rows = list.slice(-6).reverse().map((l) => ({ left: typeof l === 'string' ? l : (l.line || l.message || asStr(l)), right: '' })).filter((x) => x.left && x.left !== '{}' && x.left !== '[]');
+      if (rows.length > 0) {
+        return makeView('container', `LOGS: ${containerName}`, {
+          badge: hostName || 'LIVE',
+          rows,
+          footer: 'Container Log Tail',
+        });
+      }
+    }
+    // Fallback to live recent errors if container was an object/host or had no matching tail
+    return resolveDockerView('errors', params);
   }
   return null;
 }
@@ -599,6 +612,31 @@ async function resolveMediaMoverView(view) {
   });
 }
 
+async function resolveJackettView(view, params) {
+  const url = OLIVER_MCP_ENDPOINTS.jackett;
+  const q = String(params.query || '').trim();
+  if (q) {
+    const r = await callOliverMcp(url, 'search_torrents', {
+      query: q,
+      limit: 8,
+      sort_by: 'seeders',
+      timeout_seconds: 8,
+    });
+    const list = Array.isArray(r?.results) ? r.results : [];
+    const rows = list.slice(0, 6).map((it) => ({
+      left: String(it.title || '').replace(/\./g, ' '),
+      right: `${it.seeders ?? 0} S · ${it.size || it.tracker || ''}`,
+      tone: Number(it.seeders || 0) >= 10 ? 'ok' : '',
+    }));
+    return makeView('search', `JACKETT: ${q}`, {
+      badge: `${Number(r?.total_matched ?? list.length)} HITS`,
+      rows: rows.length ? rows : [{ left: 'No torrents matched', right: '0 HITS', tone: 'warn' }],
+      footer: list[0]?.tracker ? `Top tracker: ${list[0].tracker}` : 'Jackett Meta-Search',
+    });
+  }
+  return null;
+}
+
 export async function resolveMcpTileView(slug, params = {}) {
   const view = String(params.view || '').toLowerCase().trim();
   if (!view || view === 'default' || view === 'overview' || view === 'now_playing' || view === 'progress' || view === 'fleet' || view === 'plugs' || view === 'libraries' || view === 'downloads') {
@@ -621,7 +659,8 @@ export async function resolveMcpTileView(slug, params = {}) {
   else if (slug === 'mcp-navidrome-live') result = await resolveNavidromeView(effectiveView, params);
   else if (slug === 'mcp-jellyfin-live') result = await resolveJellyfinView(effectiveView, params);
   else if (slug === 'mcp-audiobookshelf-live') result = await resolveAudiobookshelfView(effectiveView, params);
-  else if (slug === 'mcp-docker-live') result = await resolveDockerView(effectiveView, params);
+  else if (slug === 'mcp-docker-live' || slug === 'mcp-docker-logs-tile') result = await resolveDockerView(effectiveView, params);
+  else if (slug === 'mcp-jackett-search-tile') result = await resolveJackettView(effectiveView, params);
   else if (slug === 'mcp-smart-plugs-live') result = await resolveHomeAssistantView(effectiveView);
   else if (slug === 'mcp-qbittorrent-live') result = await resolveQbittorrentView(effectiveView);
   else if (slug === 'mcp-vectors-live') result = await resolveVectorView(effectiveView, params);
@@ -638,7 +677,11 @@ export async function resolveMcpTileView(slug, params = {}) {
 // under a shared feed key or let an old query overwrite a replacement slot.
 export async function refreshVisibleViews(store, service, resolve = resolveMcpTileView) {
   const scene = store.state.scene;
-  const slug = 'mcp-' + service.replaceAll('_', '-') + '-live';
+  const slugMap = {
+    jackett: 'mcp-jackett-search-tile',
+    docker_logs: 'mcp-docker-logs-tile',
+  };
+  const slug = slugMap[service] || ('mcp-' + service.replaceAll('_', '-') + '-live');
   const jobs = new Map();
   await Promise.all(scene.elements.map(async el => {
     const props = el.props;

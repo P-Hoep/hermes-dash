@@ -49,7 +49,7 @@
     <header class="bar">
       <div>
         <div style="font-weight:800;font-size:17px;">HERMES DISPLAY</div>
-        <div style="color:#94a3b8;font-size:13px;">Windows Live Tiles for AI Agents · 95 tiles · 9 auto-cycling demo boards</div>
+        <div style="color:#94a3b8;font-size:13px;">Windows Live Tiles for AI Agents · 110 tiles · 11 auto-cycling demo boards</div>
       </div>
       <nav class="links">
         <a class="btn" href="/">← Interactive Demo</a>
@@ -63,6 +63,9 @@
     <h2>Live Boards</h2>
     <section class="shots">
 <figure class="shot"><a href="/screenshots/conway-life-svg.png" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/conway-life-svg.png" alt="Conway's Game of Life + SVG Diagram"></a><figcaption><strong>Conway's Game of Life + SVG Diagram</strong><span>Cellular automata and on-the-fly SVG.</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/extended-crt-amber.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/extended-crt-amber.jpg" alt="New Library Tiles in AsciiFin Amber CRT Mode"></a><figcaption><strong>New Library Tiles in AsciiFin Amber CRT Mode</strong><span>Client-side AsciiFin Amber CRT theme automatically styling all new decision, timeline, checklist, table, ASCII clock, joke, and Jackett tiles.</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/extended-live-data.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/extended-live-data.jpg" alt="Zero-Key Live APIs &amp; Homelab MCP (6×4)"></a><figcaption><strong>Zero-Key Live APIs &amp; Homelab MCP (6×4)</strong><span>Live captures of Art Museum, OpenSky Flight Radar, Open-Meteo AQI, Country Snapshot, GitHub Repo, Hacker News, Docker Logs MCP, and Jackett Search MCP.</span></figcaption></figure>
+<figure class="shot"><a href="/screenshots/extended-structured-tools.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/extended-structured-tools.jpg" alt="Comparisons, Timelines, Pros/Cons, Checklists &amp; Terminal Tools"></a><figcaption><strong>Comparisons, Timelines, Pros/Cons, Checklists &amp; Terminal Tools</strong><span>Side-by-side comparison, milestone timeline, pros &amp; cons matrix, checklist itinerary, monospace ASCII table, live ASCII clock, JokeAPI, and Jackett indexers.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/festive-shaders.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/festive-shaders.jpg" alt="Seasonal Pixel Holidays &amp; Shaders"></a><figcaption><strong>Seasonal Pixel Holidays &amp; Shaders</strong><span>New Year, Halloween, Christmas pixel art, tunnel/lava shaders, and HighLife.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/glance-charts.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/glance-charts.jpg" alt="Glance Utilities &amp; Charts"></a><figcaption><strong>Glance Utilities &amp; Charts</strong><span>Analog/world clocks, calendar, week progress, plus line, bar, donut, and area charts.</span></figcaption></figure>
 <figure class="shot"><a href="/screenshots/homelab-mcp.jpg" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/homelab-mcp.jpg" alt="Live Homelab MCP Board"></a><figcaption><strong>Live Homelab MCP Board</strong><span>Beszel CPU/RAM, Home Assistant smart plugs, Docker fleet, router status, and Firecrawl summary.</span></figcaption></figure>
@@ -119,8 +122,8 @@
     </section>
     <h2>Tile Catalog</h2>
     <div class="toolbar">
-      <input id="tile-search" type="search" placeholder="Search 95 tiles by name, slug, tag, or description…" />
-      <span id="tile-count">95 tiles</span>
+      <input id="tile-search" type="search" placeholder="Search 110 tiles by name, slug, tag, or description…" />
+      <span id="tile-count">110 tiles</span>
     </div>
     <section class="catalog" id="tile-catalog">
 <article class="tile-card" data-search="chart-area area chart volume, usage or activity over time with a filled baseline. pass title, labels and numeric values (2–12 points), optional unit. use sourced data. live-tile chart area data graph statistics">
@@ -147,6 +150,12 @@
     <p>Zero-effort async AI Text Prompt Live Tile powered by OpenCode Go DeepSeek V4.1 Flash! Pass ANY text prompt via `{ prompt: "a short dirty joke about octopuses", title?: "...", color?: "magenta"|"blue"|"teal"|"violet"|"amber"|"crimson"|"emerald"|"cyan"|"indigo", flipPrompt?: "..." }` — server queries DeepSeek Flash asynchronously (with Metro loading spinner) and displays the punchy response with auto-scroll &amp; optional 3D flip back!</p>
     <div class="tile-tags"><span>live-tile</span><span>auto</span><span>ai</span><span>llm</span><span>prompt</span><span>text</span><span>joke</span><span>deepseek</span></div>
   </article>
+<article class="tile-card" data-search="auto-aqi-pollen-tile auto air quality (aqi) &amp; uv index live tile zero-effort live us aqi, pm2.5, pm10, ozone, and uv index live tile powered by open-meteo! pass `{ location: &quot;minneapolis, mn&quot; }` (or `{}` for default). flips to 6-hour aqi &amp; uv forecast. live-tile auto aqi air-quality uv pollen health weather environment">
+    <div class="tile-top"><span class="tile-slug">auto-aqi-pollen-tile</span><span class="tile-kind">html</span></div>
+    <h3>Auto Air Quality (AQI) &amp; UV Index Live Tile</h3>
+    <p>Zero-effort live US AQI, PM2.5, PM10, Ozone, and UV Index Live Tile powered by Open-Meteo! Pass `{ location: "Minneapolis, MN" }` (or `{}` for default). Flips to 6-hour AQI &amp; UV forecast.</p>
+    <div class="tile-tags"><span>live-tile</span><span>auto</span><span>aqi</span><span>air-quality</span><span>uv</span><span>pollen</span><span>health</span><span>weather</span></div>
+  </article>
 <article class="tile-card" data-search="auto-ascii-photo-tile auto ascii art photo live tile zero-effort photo-to-ascii live tile powered by your photo api key (pixabay / unsplash / pexels)! pass `{ query: &quot;golden gate bridge&quot;, style?: &quot;color&quot;|&quot;phosphor&quot;|&quot;amber&quot;|&quot;mono&quot;, charset?: &quot;dense&quot;|&quot;classic&quot;|&quot;blocks&quot;, provider?: &quot;pixabay&quot;|&quot;unsplash&quot;|&quot;pexels&quot; }` — fetches real photos via your api key, caches them locally, and programmatically converts every pixel into crisp auto-contrasted hidpi ascii art that scales cleanly to any tile size! live-tile auto ascii photo art retro terminal pixabay unsplash pexels dynamic">
     <div class="tile-top"><span class="tile-slug">auto-ascii-photo-tile</span><span class="tile-kind">html</span></div>
     <h3>Auto ASCII Art Photo Live Tile</h3>
@@ -158,6 +167,12 @@
     <h3>Auto Cocktail Recipe Live Tile</h3>
     <p>Zero-effort TheCocktailDB Live Tile! Pass `{ query: "Old Fashioned" }` or `{}` for a random cocktail — full-bleed photo on front, flips to ingredients &amp; instructions!</p>
     <div class="tile-tags"><span>live-tile</span><span>auto</span><span>cocktail</span><span>drinks</span><span>recipe</span></div>
+  </article>
+<article class="tile-card" data-search="auto-country-tile auto country profile &amp; flag live tile zero-effort country fact card powered by rest countries api! pass `{ country: &quot;japan&quot; }` (or country code like `&quot;is&quot;`) — shows flag, capital, population, region, currency, languages, and timezone. live-tile auto country geography travel flag reference">
+    <div class="tile-top"><span class="tile-slug">auto-country-tile</span><span class="tile-kind">html</span></div>
+    <h3>Auto Country Profile &amp; Flag Live Tile</h3>
+    <p>Zero-effort country fact card powered by REST Countries API! Pass `{ country: "Japan" }` (or country code like `"IS"`) — shows flag, capital, population, region, currency, languages, and timezone.</p>
+    <div class="tile-tags"><span>live-tile</span><span>auto</span><span>country</span><span>geography</span><span>travel</span><span>flag</span><span>reference</span></div>
   </article>
 <article class="tile-card" data-search="auto-word-tile auto dictionary word live tile zero-effort dictionary live tile! pass `{ word: &quot;ephemeral&quot; }` — displays bold word + phonetic pronunciation on front, and flips to full definitions &amp; example usage! live-tile auto dictionary word vocab">
     <div class="tile-top"><span class="tile-slug">auto-word-tile</span><span class="tile-kind">html</span></div>
@@ -177,17 +192,41 @@
     <p>Zero-effort Quote Live Tile! Pass `{}` — server fetches a crisp inspirational/witty quote and author in clean Metro editorial typography.</p>
     <div class="tile-tags"><span>live-tile</span><span>auto</span><span>quote</span><span>editorial</span></div>
   </article>
+<article class="tile-card" data-search="auto-art-museum-tile auto fine art museum gallery live tile zero-effort full-bleed fine art gallery tile powered by the art institute of chicago &amp; met museum public apis! pass `{ query?: &quot;impressionism&quot;|&quot;monet&quot;|&quot;hokusai&quot; }` — displays curated artwork full-bleed and flips to curatorial notes! live-tile auto art museum painting gallery culture photo">
+    <div class="tile-top"><span class="tile-slug">auto-art-museum-tile</span><span class="tile-kind">html</span></div>
+    <h3>Auto Fine Art Museum Gallery Live Tile</h3>
+    <p>Zero-effort full-bleed fine art gallery tile powered by the Art Institute of Chicago &amp; Met Museum public APIs! Pass `{ query?: "impressionism"|"monet"|"hokusai" }` — displays curated artwork full-bleed and flips to curatorial notes!</p>
+    <div class="tile-tags"><span>live-tile</span><span>auto</span><span>art</span><span>museum</span><span>painting</span><span>gallery</span><span>culture</span><span>photo</span></div>
+  </article>
 <article class="tile-card" data-search="auto-firecrawl-tile auto firecrawl website summary live tile zero-effort firecrawl mcp website summary live tile! pass `{ url: &quot;https://...&quot;, title?, focus? }` — scrapes clean readable text from any website via firecrawl mcp and summarizes it with deepseek flash into a crisp front digest + 3d flipping key takeaways on the back! live-tile auto firecrawl web website summary article reader">
     <div class="tile-top"><span class="tile-slug">auto-firecrawl-tile</span><span class="tile-kind">html</span></div>
     <h3>Auto Firecrawl Website Summary Live Tile</h3>
     <p>Zero-effort Firecrawl MCP Website Summary Live Tile! Pass `{ url: "https://...", title?, focus? }` — scrapes clean readable text from ANY website via Firecrawl MCP and summarizes it with DeepSeek Flash into a crisp front digest + 3D flipping key takeaways on the back!</p>
     <div class="tile-tags"><span>live-tile</span><span>auto</span><span>firecrawl</span><span>web</span><span>website</span><span>summary</span><span>article</span><span>reader</span></div>
   </article>
+<article class="tile-card" data-search="auto-github-repo-tile auto github repository live tile zero-effort github repository stats live tile! pass `{ repo: &quot;owner/name&quot; }` or `{ query: &quot;neovim&quot; }` — shows stars, forks, open issues, primary language, latest release, and description. live-tile auto github code repo opensource dev software">
+    <div class="tile-top"><span class="tile-slug">auto-github-repo-tile</span><span class="tile-kind">html</span></div>
+    <h3>Auto GitHub Repository Live Tile</h3>
+    <p>Zero-effort GitHub repository stats Live Tile! Pass `{ repo: "owner/name" }` or `{ query: "neovim" }` — shows stars, forks, open issues, primary language, latest release, and description.</p>
+    <div class="tile-tags"><span>live-tile</span><span>auto</span><span>github</span><span>code</span><span>repo</span><span>opensource</span><span>dev</span><span>software</span></div>
+  </article>
+<article class="tile-card" data-search="auto-hackernews-tile auto hacker news live feed tile zero-effort live hacker news stories tile! pass `{ feed?: &quot;top&quot;|&quot;new&quot;|&quot;best&quot;|&quot;ask&quot;|&quot;show&quot;, query? }` — cycles top tech headlines with points, comments, and source domains, and flips to the full ranked list. live-tile auto hackernews hn tech news programming dev">
+    <div class="tile-top"><span class="tile-slug">auto-hackernews-tile</span><span class="tile-kind">html</span></div>
+    <h3>Auto Hacker News Live Feed Tile</h3>
+    <p>Zero-effort live Hacker News stories tile! Pass `{ feed?: "top"|"new"|"best"|"ask"|"show", query? }` — cycles top tech headlines with points, comments, and source domains, and flips to the full ranked list.</p>
+    <div class="tile-tags"><span>live-tile</span><span>auto</span><span>hackernews</span><span>hn</span><span>tech</span><span>news</span><span>programming</span><span>dev</span></div>
+  </article>
 <article class="tile-card" data-search="auto-jeopardy-tile auto jeopardy! vector clue live tile zero-effort jeopardy! live tile powered by your `jeopardy` vector-store library! pass `{ topic: &quot;octopuses&quot; }` (or any topic/query, optional `count: 5`) — server queries the vector store, displays iconic jeopardy! blue clues with golden $value &amp; category on front, and flips in 3d to reveal the answer on the back! live-tile auto jeopardy trivia quiz game vector-store">
     <div class="tile-top"><span class="tile-slug">auto-jeopardy-tile</span><span class="tile-kind">html</span></div>
     <h3>Auto Jeopardy! Vector Clue Live Tile</h3>
     <p>Zero-effort Jeopardy! Live Tile powered by your `jeopardy` vector-store library! Pass `{ topic: "octopuses" }` (or any topic/query, optional `count: 5`) — server queries the vector store, displays iconic Jeopardy! blue clues with golden $value &amp; category on front, and flips in 3D to reveal the answer on the back!</p>
     <div class="tile-tags"><span>live-tile</span><span>auto</span><span>jeopardy</span><span>trivia</span><span>quiz</span><span>game</span><span>vector-store</span></div>
+  </article>
+<article class="tile-card" data-search="auto-joke-tile auto joke &amp; dad joke live tile zero-effort joke &amp; dad joke live tile! pass `{}` or `{ category?: &quot;dad&quot;|&quot;programming&quot;|&quot;pun&quot;, query? }` — fetches clean jokes automatically (or renders custom `{ setup, punchline }` / `{ jokes: [...] }`) and flips in 3d from setup to punchline! live-tile auto joke dad-joke humor comedy fun">
+    <div class="tile-top"><span class="tile-slug">auto-joke-tile</span><span class="tile-kind">html</span></div>
+    <h3>Auto Joke &amp; Dad Joke Live Tile</h3>
+    <p>Zero-effort Joke &amp; Dad Joke Live Tile! Pass `{}` or `{ category?: "dad"|"programming"|"pun", query? }` — fetches clean jokes automatically (or renders custom `{ setup, punchline }` / `{ jokes: [...] }`) and flips in 3D from setup to punchline!</p>
+    <div class="tile-tags"><span>live-tile</span><span>auto</span><span>joke</span><span>dad-joke</span><span>humor</span><span>comedy</span><span>fun</span></div>
   </article>
 <article class="tile-card" data-search="auto-crypto-tile auto live crypto price tile zero-effort coingecko live crypto tile! pass `{ coin: &quot;bitcoin&quot; }` or `{ symbol: &quot;eth&quot;|&quot;sol&quot;|&quot;doge&quot; }` — shows live usd price, 24h % green/red delta, and 7-day sparkline! live-tile auto crypto finance markets">
     <div class="tile-top"><span class="tile-slug">auto-crypto-tile</span><span class="tile-kind">html</span></div>
@@ -200,6 +239,12 @@
     <h3>Auto Live ISS &amp; Rocket Launch Tile</h3>
     <p>Zero-effort Space Live Tile! Pass `{ mode: "iss" }` for live International Space Station position over OpenStreetMap + orbital speed, or `{ mode: "launch" }` for the next upcoming rocket launch countdown!</p>
     <div class="tile-tags"><span>live-tile</span><span>auto</span><span>space</span><span>iss</span><span>launch</span><span>rocket</span></div>
+  </article>
+<article class="tile-card" data-search="auto-flight-radar-tile auto live overhead flight radar tile zero-effort live overhead aircraft radar powered by opensky network! pass `{ location: &quot;minneapolis, mn&quot;, radiuskm?: 110 }` — plots live nearby flights on an animated svg radar scope and flips to callsigns, altitude, and speed! live-tile auto flights aviation radar planes opensky live">
+    <div class="tile-top"><span class="tile-slug">auto-flight-radar-tile</span><span class="tile-kind">html</span></div>
+    <h3>Auto Live Overhead Flight Radar Tile</h3>
+    <p>Zero-effort live overhead aircraft radar powered by OpenSky Network! Pass `{ location: "Minneapolis, MN", radiusKm?: 110 }` — plots live nearby flights on an animated SVG radar scope and flips to callsigns, altitude, and speed!</p>
+    <div class="tile-tags"><span>live-tile</span><span>auto</span><span>flights</span><span>aviation</span><span>radar</span><span>planes</span><span>opensky</span><span>live</span></div>
   </article>
 <article class="tile-card" data-search="auto-sports-tile auto live sports scoreboard tile zero-effort espn live sports tile! pass `{ team: &quot;vikings&quot; }` or `{ league: &quot;nfl&quot;|&quot;nba&quot;|&quot;nhl&quot;|&quot;mlb&quot;|&quot;mls&quot; }` — server pulls live scores, game clock/status, and cycles through active matchups! live-tile auto sports espn scores">
     <div class="tile-top"><span class="tile-slug">auto-sports-tile</span><span class="tile-kind">html</span></div>
@@ -351,11 +396,23 @@
     <p>Clean Windows Live Tile for Blender / ArtCraft render jobs. Expects dataKey "blender": { scene, frame, totalFrames, percent, eta, previewUrl, status }.</p>
     <div class="tile-tags"><span>live-tile</span><span>blender</span><span>3d</span><span>render</span></div>
   </article>
+<article class="tile-card" data-search="checklist-itinerary-tile checklist &amp; travel itinerary live tile structured day-by-day travel itinerary, packing checklist, or step-by-step schedule! pass `{ title?, subtitle?, items: [{ time|day?, label|text, done?, note? }, ...] }`. live-tile checklist itinerary travel schedule plan todo structured">
+    <div class="tile-top"><span class="tile-slug">checklist-itinerary-tile</span><span class="tile-kind">html</span></div>
+    <h3>Checklist &amp; Travel Itinerary Live Tile</h3>
+    <p>Structured day-by-day travel itinerary, packing checklist, or step-by-step schedule! Pass `{ title?, subtitle?, items: [{ time|day?, label|text, done?, note? }, ...] }`.</p>
+    <div class="tile-tags"><span>live-tile</span><span>checklist</span><span>itinerary</span><span>travel</span><span>schedule</span><span>plan</span><span>todo</span><span>structured</span></div>
+  </article>
 <article class="tile-card" data-search="thinking-chromatic-tide chromatic tide translucent waves of turquoise, blue and magenta flow over each other. live-tile thinking aesthetic ambient">
     <div class="tile-top"><span class="tile-slug">thinking-chromatic-tide</span><span class="tile-kind">html</span></div>
     <h3>Chromatic Tide</h3>
     <p>Translucent waves of turquoise, blue and magenta flow over each other.</p>
     <div class="tile-tags"><span>live-tile</span><span>thinking</span><span>aesthetic</span><span>ambient</span></div>
+  </article>
+<article class="tile-card" data-search="timeline-milestones-tile chronological timeline &amp; milestones live tile vertical chronological timeline for historical events, filmographies, project roadmaps, or biographies! pass `{ title?, subtitle?, events: [{ date|year, title|label, detail? }, ...] }`. live-tile timeline history roadmap milestones chronology structured">
+    <div class="tile-top"><span class="tile-slug">timeline-milestones-tile</span><span class="tile-kind">html</span></div>
+    <h3>Chronological Timeline &amp; Milestones Live Tile</h3>
+    <p>Vertical chronological timeline for historical events, filmographies, project roadmaps, or biographies! Pass `{ title?, subtitle?, events: [{ date|year, title|label, detail? }, ...] }`.</p>
+    <div class="tile-tags"><span>live-tile</span><span>timeline</span><span>history</span><span>roadmap</span><span>milestones</span><span>chronology</span><span>structured</span></div>
   </article>
 <article class="tile-card" data-search="live-countdown-flip clock &amp; countdown live tile clean real-time clock or countdown windows live tile. expects: { mode: &quot;clock&quot;|&quot;countdown&quot;, label, targetiso, seconds, timezone }. live-tile clock timer countdown">
     <div class="tile-top"><span class="tile-slug">live-countdown-flip</span><span class="tile-kind">html</span></div>
@@ -386,6 +443,12 @@
     <h3>Docker Fleet Live MCP Monitor</h3>
     <p>Real-time Docker Logs MCP Live Tile! Automatically polls Docker Logs MCP (:3101/mcp) every 30s for container counts across your Docker hosts and live 1-hour error counts on flip.</p>
     <div class="tile-tags"><span>live-tile</span><span>mcp-live</span><span>docker</span><span>homelab</span></div>
+  </article>
+<article class="tile-card" data-search="mcp-docker-logs-tile docker logs &amp; error tail live mcp monitor live docker container error summary &amp; loki log tail tile! shows 1-hour error counts grouped by container on front and flips to the latest error log lines on back. pass `{}` or `{ container: &quot;hermes-agent&quot; }` for a specific container log tail. live-tile mcp-live docker logs loki errors devops homelab terminal">
+    <div class="tile-top"><span class="tile-slug">mcp-docker-logs-tile</span><span class="tile-kind">html</span></div>
+    <h3>Docker Logs &amp; Error Tail Live MCP Monitor</h3>
+    <p>Live Docker container error summary &amp; Loki log tail tile! Shows 1-hour error counts grouped by container on front and flips to the latest error log lines on back. Pass `{}` or `{ container: "hermes-agent" }` for a specific container log tail.</p>
+    <div class="tile-tags"><span>live-tile</span><span>mcp-live</span><span>docker</span><span>logs</span><span>loki</span><span>errors</span><span>devops</span><span>homelab</span></div>
   </article>
 <article class="tile-card" data-search="chart-donut donut chart parts of a whole, shares and allocations. nonnegative values only. pass title, labels and numeric values (2–12 points), optional unit. use sourced data. live-tile chart donut data graph statistics">
     <div class="tile-top"><span class="tile-slug">chart-donut</span><span class="tile-kind">html</span></div>
@@ -429,6 +492,12 @@
     <p>Direct text response Live Tile where Hermes displays a clean, TV-readable summary of its answer (headline, concise summary text, and optional key bullet points on 3D flip). Use for general questions, explanations, advice, how-tos, comparisons, calculations, pros/cons, or whenever a simple direct text summary of Hermes's spoken answer should appear on screen. Pass `{ title, summary, bullets?: [...], badge?, footer?, color? }`.</p>
     <div class="tile-tags"><span>live-tile</span><span>answer</span><span>summary</span><span>text</span><span>response</span><span>hermes</span><span>explanation</span><span>qa</span></div>
   </article>
+<article class="tile-card" data-search="mcp-jackett-search-tile jackett torrent indexer &amp; search live mcp tile live jackett indexer status &amp; torrent search results tile! pass `{}` to show configured jackett indexers, or `{ query: &quot;matrix 1080p&quot; }` to search torrents across all indexers and display top seeded releases with size and tracker. live-tile mcp-live jackett torrents search indexers media downloads">
+    <div class="tile-top"><span class="tile-slug">mcp-jackett-search-tile</span><span class="tile-kind">html</span></div>
+    <h3>Jackett Torrent Indexer &amp; Search Live MCP Tile</h3>
+    <p>Live Jackett indexer status &amp; torrent search results tile! Pass `{}` to show configured Jackett indexers, or `{ query: "matrix 1080p" }` to search torrents across all indexers and display top seeded releases with size and tracker.</p>
+    <div class="tile-tags"><span>live-tile</span><span>mcp-live</span><span>jackett</span><span>torrents</span><span>search</span><span>indexers</span><span>media</span><span>downloads</span></div>
+  </article>
 <article class="tile-card" data-search="mcp-jellyfin-live jellyfin now playing movies &amp; tv live tile now playing jellyfin home media server (local movies &amp; tv shows) tile! use whenever the user plays, watches, or searches their local jellyfin movie/tv library, active streams, or recently added shows. live-tile mcp-live jellyfin now-playing movies tv watch media-server">
     <div class="tile-top"><span class="tile-slug">mcp-jellyfin-live</span><span class="tile-kind">html</span></div>
     <h3>Jellyfin Now Playing Movies &amp; TV Live Tile</h3>
@@ -458,6 +527,12 @@
     <h3>Live Animated Pixel Aquarium &amp; Pets Tile</h3>
     <p>Cute animated pixel-art habitat &amp; companion Live Tile! Pass `{ scene?: "aquarium" | "cat" | "dog" | "bird" | "octopus", simTitle?: "..." }` — renders crisp live HTML5 Canvas pixel-art animation: swaying coral reef with swimming fish &amp; bubbles (`aquarium`), playful pixel kitty batting yarn (`cat`), happy bouncing pixel pup chasing a ball (`dog`), singing pixel bird on a branch (`bird`), or blinking pixel octopus (`octopus`)!</p>
     <div class="tile-tags"><span>live-tile</span><span>pixel-art</span><span>aquarium</span><span>pet</span><span>cat</span><span>dog</span><span>bird</span><span>octopus</span></div>
+  </article>
+<article class="tile-card" data-search="live-ascii-clock-tile live block-ascii terminal clock tile big unicode block-character figlet digital clock (█▀█ ▀ █▀█) with live seconds, date, and ascii day-progress bar! pass `{ timezone?, label?, format24? }` or `{}`. live-tile clock ascii terminal crt time ambient live">
+    <div class="tile-top"><span class="tile-slug">live-ascii-clock-tile</span><span class="tile-kind">html</span></div>
+    <h3>Live Block-ASCII Terminal Clock Tile</h3>
+    <p>Big Unicode block-character FIGlet digital clock (█▀█ ▀ █▀█) with live seconds, date, and ASCII day-progress bar! Pass `{ timezone?, label?, format24? }` or `{}`.</p>
+    <div class="tile-tags"><span>live-tile</span><span>clock</span><span>ascii</span><span>terminal</span><span>crt</span><span>time</span><span>ambient</span><span>live</span></div>
   </article>
 <article class="tile-card" data-search="live-cellular-automata live cellular automata simulation tile real-time smooth html5 canvas cellular automata live tile (zero harsh flashing, silky phosphor trails)! supports conway's game of life (`&quot;life&quot;`), highlife (`&quot;highlife&quot;`), brian's brain (`&quot;brians-brain&quot;`), and 1d elementary automata (`&quot;rule30&quot;`, `&quot;rule110&quot;`). pass `{ rule?: &quot;life&quot;|&quot;highlife&quot;|&quot;brians-brain&quot;|&quot;rule30&quot;|&quot;rule110&quot;, palette?: &quot;cyan&quot;|&quot;emerald&quot;|&quot;amber&quot;|&quot;magenta&quot;|&quot;violet&quot;, simtitle?: &quot;...&quot; }`. live-tile thinking aesthetic cellular-automata game-of-life simulation canvas generative math dynamic">
     <div class="tile-top"><span class="tile-slug">live-cellular-automata</span><span class="tile-kind">html</span></div>
@@ -519,6 +594,12 @@
     <p>Real-time Media Mover MCP Live Tile! Automatically polls Oliver Media Mover MCP (:9120/mcp) every 30s for finished downloads waiting to be filed into Jellyfin/Audiobookshelf.</p>
     <div class="tile-tags"><span>live-tile</span><span>mcp-live</span><span>media-mover</span><span>downloads</span><span>oliver</span></div>
   </article>
+<article class="tile-card" data-search="ascii-table-tile monospace data table &amp; leaderboard live tile crisp aligned monospace table / leaderboard with optional proportional sparkbars! pass `{ title?, badge?, headers: [&quot;item&quot;,&quot;score&quot;,&quot;delta&quot;], rows: [[&quot;a&quot;, 98, &quot;+4%&quot;], ...], footer?, barcolumn? }`. live-tile table leaderboard rankings benchmarks data ascii terminal">
+    <div class="tile-top"><span class="tile-slug">ascii-table-tile</span><span class="tile-kind">html</span></div>
+    <h3>Monospace Data Table &amp; Leaderboard Live Tile</h3>
+    <p>Crisp aligned monospace table / leaderboard with optional proportional sparkbars! Pass `{ title?, badge?, headers: ["Item","Score","Delta"], rows: [["A", 98, "+4%"], ...], footer?, barColumn? }`.</p>
+    <div class="tile-tags"><span>live-tile</span><span>table</span><span>leaderboard</span><span>rankings</span><span>benchmarks</span><span>data</span><span>ascii</span><span>terminal</span></div>
+  </article>
 <article class="tile-card" data-search="thinking-moon-jellies moon jellies translucent blue and violet jellyfish pulse through shafts of light. live-tile thinking aesthetic ambient">
     <div class="tile-top"><span class="tile-slug">thinking-moon-jellies</span><span class="tile-kind">html</span></div>
     <h3>Moon Jellies</h3>
@@ -567,6 +648,12 @@
     <p>A rotating sculptural ribbon woven from spectral filaments.</p>
     <div class="tile-tags"><span>live-tile</span><span>thinking</span><span>aesthetic</span><span>ambient</span></div>
   </article>
+<article class="tile-card" data-search="pros-cons-matrix-tile pros &amp; cons decision matrix live tile split pros vs cons decision card with bottom verdict for buying, travel, or trade-off questions! pass `{ title?, pros: [...], cons: [...], verdict? }`. live-tile pros cons decision tradeoffs review buying structured">
+    <div class="tile-top"><span class="tile-slug">pros-cons-matrix-tile</span><span class="tile-kind">html</span></div>
+    <h3>Pros &amp; Cons Decision Matrix Live Tile</h3>
+    <p>Split Pros vs Cons decision card with bottom verdict for buying, travel, or trade-off questions! Pass `{ title?, pros: [...], cons: [...], verdict? }`.</p>
+    <div class="tile-tags"><span>live-tile</span><span>pros</span><span>cons</span><span>decision</span><span>tradeoffs</span><span>review</span><span>buying</span><span>structured</span></div>
+  </article>
 <article class="tile-card" data-search="mcp-qbittorrent-live qbittorrent downloads live mcp monitor live qbittorrent torrent downloads &amp; transfer speeds tile! use whenever the user asks about torrents, downloads, seeding, download speeds, or free storage space. live-tile mcp-live qbittorrent torrents downloads seeding transfers">
     <div class="tile-top"><span class="tile-slug">mcp-qbittorrent-live</span><span class="tile-kind">html</span></div>
     <h3>qBittorrent Downloads Live MCP Monitor</h3>
@@ -602,6 +689,12 @@
     <h3>Regatta</h3>
     <p>Geometric sails cross a sea of moving cut-paper waves.</p>
     <div class="tile-tags"><span>live-tile</span><span>thinking</span><span>aesthetic</span><span>ambient</span></div>
+  </article>
+<article class="tile-card" data-search="comparison-versus-tile side-by-side comparison (a vs b) live tile clean two-column side-by-side comparison card for comparing two movies, products, tools, cities, or options! pass `{ title?, left: { name, badge?, points: [...] }, right: { name, badge?, points: [...] }, rows?: [{ label, left, right }], verdict? }`. live-tile comparison versus vs specs decision structured">
+    <div class="tile-top"><span class="tile-slug">comparison-versus-tile</span><span class="tile-kind">html</span></div>
+    <h3>Side-by-Side Comparison (A vs B) Live Tile</h3>
+    <p>Clean two-column side-by-side comparison card for comparing two movies, products, tools, cities, or options! Pass `{ title?, left: { name, badge?, points: [...] }, right: { name, badge?, points: [...] }, rows?: [{ label, left, right }], verdict? }`.</p>
+    <div class="tile-tags"><span>live-tile</span><span>comparison</span><span>versus</span><span>vs</span><span>specs</span><span>decision</span><span>structured</span></div>
   </article>
 <article class="tile-card" data-search="mcp-smart-plugs-live smart plugs live mcp monitor real-time home assistant smart plugs &amp; switches live tile! automatically polls home assistant mcp (:8123/api/mcp) every 15s for live smart plug and switch states and flips to lights. live-tile mcp-live home-assistant smart-plugs switches">
     <div class="tile-top"><span class="tile-slug">mcp-smart-plugs-live</span><span class="tile-kind">html</span></div>

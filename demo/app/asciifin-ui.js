@@ -228,12 +228,20 @@ button, input, select, textarea, code, pre {
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
-.row, .sc-row, .card, .item {
+.row, .sc-row, .card, .item, .vs-col, .vs-row, .tl-item, .ck-row, .pc-col, .aqi-stat, .gh-st {
   border-radius: 2px !important;
   background: ${p.surface} !important;
   border: 1px solid ${p.border} !important;
   color: ${p.text} !important;
 }
+.pc-col.pros { border-top: 2px solid ${p.primary} !important; }
+.pc-col.cons { border-top: 2px solid ${p.danger} !important; }
+.pc-col.pros .pc-h, .ck-box, .tl-yr { color: ${p.primary} !important; }
+.pc-col.cons .pc-h { color: ${p.danger} !important; }
+.tl-list { border-left-color: ${p.border} !important; }
+.tl-item::before, .at-bar { background: ${p.primary} !important; }
+.ac-pre { color: ${p.primary} !important; text-shadow: 0 0 12px ${p.glow} !important; }
+.ac-bar { color: ${p.secondary} !important; }
 .row span:last-child {
   color: ${p.secondary};
 }
@@ -246,7 +254,7 @@ button, input, select, textarea, code, pre {
   color: ${p.text} !important;
   text-shadow: none !important;
 }
-.ans-txt, .jans, .qz-ans {
+.ans-txt, .jans, .qz-ans, .jk-punch {
   color: ${p.primary} !important;
   text-shadow: 0 0 12px ${p.glow} !important;
 }

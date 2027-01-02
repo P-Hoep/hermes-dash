@@ -13,6 +13,7 @@ export const OLIVER_MCP_ENDPOINTS = {
   vectors: `http://${OLIVER_HOST}:8340/mcp`,
   homeassistant: `http://${OLIVER_HOST}:8123/api/mcp`,
   music_assistant: `http://${OLIVER_HOST}:8095/mcp`,
+  jackett: `http://${OLIVER_HOST}:9118/mcp`,
 };
 
 async function fetchTimeout(url, options = {}, timeoutMs = 8000) {
@@ -546,6 +547,66 @@ async function pollBeszel() {
   return { mcp_beszel: payload };
 }
 
+async function pollJackett() {
+  const url = OLIVER_MCP_ENDPOINTS.jackett;
+  const res = await callOliverMcp(url, 'list_indexers', { configured_only: true });
+  const list = Array.isArray(res?.indexers) ? res.indexers : [];
+  const indexers = list.slice(0, 14).map((ix) => ({
+    id: String(ix.id || ''),
+    name: String(ix.name || ix.id || ''),
+    type: String(ix.type || 'public'),
+    lastError: ix.last_error || null,
+  }));
+  return {
+    mcp_jackett: {
+      count: Number(res?.count ?? indexers.length),
+      indexers,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
+async function pollDockerLogs() {
+  const url = OLIVER_MCP_ENDPOINTS.docker;
+  const [summary, recent] = await Promise.all([
+    callOliverMcp(url, 'get_error_summary', { since: '1h' }),
+    callOliverMcp(url, 'get_recent_errors', { since: '1h', limit: 8 }).catch(() => ({})),
+  ]);
+  const containers = (Array.isArray(summary?.containers) ? summary.containers : [])
+    .slice(0, 8)
+    .map((c) => ({
+      host: String(c.host || ''),
+      container: String(c.container || ''),
+      count: Number(c.count || 0),
+    }));
+  const rawErrs = Array.isArray(recent?.errors)
+    ? recent.errors
+    : Array.isArray(recent?.entries)
+      ? recent.entries
+      : Array.isArray(recent?.logs)
+        ? recent.logs
+        : [];
+  const recentErrors = rawErrs.slice(0, 6).map((e) => {
+    if (typeof e === 'string') {
+      return { container: 'docker', line: e.replace(/^\d{4}-\d{2}-\d{2}T[\d:.+-]+Z?\s*/, '').slice(0, 64) };
+    }
+    const rawLine = String(e.message || e.line || '').split('\n').map((s) => s.trim()).find(Boolean) || 'Error';
+    return {
+      container: String(e.container || e.host || 'docker'),
+      line: rawLine.replace(/^\d{4}-\d{2}-\d{2}T[\d:.+-]+Z?\s*/, '').slice(0, 64),
+    };
+  });
+  return {
+    mcp_docker_logs: {
+      since: summary?.since || '1h',
+      totalErrors: Number(summary?.total_matching_lines ?? containers.reduce((a, b) => a + b.count, 0)),
+      containers,
+      recentErrors,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
 export async function fetchOliverMcpFeed(params = {}, targetDataKey = 'mcpData') {
   const service = String(params.service || '').toLowerCase().trim();
   if (service === 'qbittorrent') return pollQbittorrent();
@@ -553,6 +614,8 @@ export async function fetchOliverMcpFeed(params = {}, targetDataKey = 'mcpData')
   if (service === 'audiobookshelf') return pollAudiobookshelf();
   if (service === 'navidrome') return pollNavidrome();
   if (service === 'docker') return pollDocker();
+  if (service === 'docker_logs' || service === 'docker-logs') return pollDockerLogs();
+  if (service === 'jackett') return pollJackett();
   if (service === 'router' || service === 'asus') return pollRouter();
   if (service === 'media_mover' || service === 'media-mover') return pollMediaMover();
   if (service === 'vectors' || service === 'vector-store') return pollVectors();

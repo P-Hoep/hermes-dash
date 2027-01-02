@@ -246,7 +246,7 @@
           <div class="hd-modal-hdr">
             <div>
               <h3>Hermes Display — Windows Live Tiles for AI Agents</h3>
-              <p class="hd-muted">Interactive static demo · cycles through 9 layouts every 9s (settings reset on reload)</p>
+              <p class="hd-muted">Interactive static demo · cycles through 11 layouts every 9s (settings reset on reload)</p>
             </div>
             <button id="demo-info-close" class="hd-icon-btn" title="Close">✕</button>
           </div>

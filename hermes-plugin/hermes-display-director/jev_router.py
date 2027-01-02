@@ -120,6 +120,14 @@ MCP_READONLY_VIEWS: dict[str, dict[str, dict[str, Any]]] = {
     "mcp-beszel-live": {
         "overview": {"desc": "All-servers Beszel fleet CPU, RAM, Disk, and Temperature overview", "preset": {}},
     },
+    "mcp-jackett-search-tile": {
+        "indexers": {"desc": "Configured Jackett torrent indexers and health status", "preset": {}},
+        "search": {"desc": "Search torrents across Jackett indexers for a specific movie, show, or file (requires query)", "preset": {"view": "search"}, "needsQuery": True},
+    },
+    "mcp-docker-logs-tile": {
+        "errors": {"desc": "1-hour Docker container error counts summary and recent Loki error tail", "preset": {}},
+        "container": {"desc": "Live log tail for one specific Docker container (requires container name)", "preset": {"view": "container"}, "needsContainer": True},
+    },
 }
 
 REPEATABLE_SLUGS = {
@@ -137,6 +145,11 @@ REPEATABLE_SLUGS = {
     "auto-cocktail-tile",
     "auto-meal-tile",
     "auto-youtube-tile",
+    "auto-art-museum-tile",
+    "auto-country-tile",
+    "auto-github-repo-tile",
+    "auto-aqi-pollen-tile",
+    "auto-flight-radar-tile",
 }
 
 MODE_CHOICES: dict[str, dict[str, Any]] = {
@@ -346,6 +359,21 @@ COVERAGE_BY_SLUG: dict[str, list[str]] = {
     "live-holiday-pixel": ["ambient_decor"],
     "live-jumpscare-tile": ["ambient_decor"],
     "live-poll-vote-board": ["ambient_decor"],
+    "live-ascii-clock-tile": ["time_clock", "ambient_decor"],
+    "comparison-versus-tile": ["direct_answer", "reference_facts"],
+    "timeline-milestones-tile": ["history_trivia", "reference_facts"],
+    "checklist-itinerary-tile": ["direct_answer", "attractions_activities"],
+    "pros-cons-matrix-tile": ["direct_answer"],
+    "ascii-table-tile": ["data_chart", "reference_facts"],
+    "auto-joke-tile": ["ambient_decor", "direct_answer"],
+    "auto-aqi-pollen-tile": ["weather"],
+    "auto-flight-radar-tile": ["ground_transport", "map_location"],
+    "auto-art-museum-tile": ["media_visuals", "attractions_activities"],
+    "auto-hackernews-tile": ["news_current"],
+    "auto-country-tile": ["reference_facts", "attractions_activities"],
+    "auto-github-repo-tile": ["reference_facts", "web_link"],
+    "mcp-jackett-search-tile": ["live_telemetry"],
+    "mcp-docker-logs-tile": ["live_telemetry"],
     "mcp-music-assistant-live": ["live_telemetry", "media_visuals"],
     "mcp-navidrome-live": ["live_telemetry", "media_visuals"],
     "mcp-jellyfin-live": ["live_telemetry", "media_visuals"],

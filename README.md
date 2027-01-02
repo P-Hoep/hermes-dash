@@ -43,21 +43,29 @@ All screenshots below were composed live on a 1080p Google TV by Hermes Agent vi
 
 ### More Demo Boards & Tile Examples
 
-| 16 Thinking Animations (`4×4` animated gallery) | Glance Utilities & Live Charts (`4×2`) |
+| Zero-Key Live APIs & Homelab MCP (`6×4`) | Comparisons, Timelines, Checklists & Terminal Tools (`6×4`) |
 | :---: | :---: |
-| ![16 Thinking Animations](docs/screenshots/thinking-animations-16.jpg) | ![Glance Utilities and Charts](docs/screenshots/glance-charts.jpg) |
+| ![Zero-Key Live APIs and MCP Board](docs/screenshots/extended-live-data.jpg) | ![Structured Decision and Terminal Tools Board](docs/screenshots/extended-structured-tools.jpg) |
 
-| Travel Itinerary, Recipe, Flashcards & Reference | Live Homelab MCP Board |
+| New Library Tiles in AsciiFin Amber CRT Mode (`6×4`) | 16 Thinking Animations (`4×4` animated gallery) |
 | :---: | :---: |
-| ![Travel Reference Board](docs/screenshots/travel-reference.jpg) | ![Homelab MCP Board](docs/screenshots/homelab-mcp.jpg) |
+| ![Extended Tiles in AsciiFin Amber CRT](docs/screenshots/extended-crt-amber.jpg) | ![16 Thinking Animations](docs/screenshots/thinking-animations-16.jpg) |
 
-| Pixel Pets, Custom Pixel Art, Poll & Trivia | Weather, Crypto, Sports & Automata |
+| Glance Utilities & Live Charts (`4×2`) | Travel Itinerary, Recipe, Flashcards & Reference |
 | :---: | :---: |
-| ![Pixel Pets and Games](docs/screenshots/pixel-pets.jpg) | ![World Markets Board](docs/screenshots/world-markets.jpg) |
+| ![Glance Utilities and Charts](docs/screenshots/glance-charts.jpg) | ![Travel Reference Board](docs/screenshots/travel-reference.jpg) |
 
-| Space, Science & Jeopardy! | Seasonal Pixel Holidays & Generative Shaders |
+| Live Homelab MCP Board | Pixel Pets, Custom Pixel Art, Poll & Trivia |
 | :---: | :---: |
-| ![Space and Science Board](docs/screenshots/space-science.jpg) | ![Festive Shaders Board](docs/screenshots/festive-shaders.jpg) |
+| ![Homelab MCP Board](docs/screenshots/homelab-mcp.jpg) | ![Pixel Pets and Games](docs/screenshots/pixel-pets.jpg) |
+
+| Weather, Crypto, Sports & Automata | Space, Science & Jeopardy! |
+| :---: | :---: |
+| ![World Markets Board](docs/screenshots/world-markets.jpg) | ![Space and Science Board](docs/screenshots/space-science.jpg) |
+
+| Seasonal Pixel Holidays & Generative Shaders | |
+| :---: | :---: |
+| ![Festive Shaders Board](docs/screenshots/festive-shaders.jpg) | |
 
 ### Visual Effect Overlay Layers (`trigger_effect`)
 
@@ -100,7 +108,10 @@ Per-device CRT console skin toggled via **Settings (`S`) → This Device**, the 
 ## Highlights
 
 - **Authentic Windows Live Tiles Mosaic**: Razor-sharp `0px` corners, `0px` outer margins, `8px` gutters, mathematically verified hole-free `6×4` / `4×2` / `3×2` grids, 3D flip/peek animations, flat Metro loading indicators, zero-idle static background (no wasted GPU loops behind tiles), and automatic vertical + horizontal overflow scrolling.
-- **Zero-Effort `auto-*` Live Tiles**: Agents pass a single input key (`{ query }`, `{ url }`, `{ topic }`, `{ location }`, `{ name }`, `{ mode }`) and the server asynchronously resolves clean edge-to-edge photos, GIFs, HD videos, TMDB movies/actors, YouTube videos, NASA APOD/Mars/NEO, Playwright website screenshots, Firecrawl summaries, Open-Meteo weather, OpenStreetMap pins & routes, ESPN scores, crypto prices, dictionary words, books, Wikipedia, subreddits, cocktails, meals, Pokémon, NOAA aurora, USGS earthquakes, and pure-text Jeopardy! clues.
+- **110 Built-in Live Tiles — Zero-Effort `auto-*` APIs, Structured Decision Cards & Live Homelab MCPs**:
+  - **Zero-Key `auto-*` Live Tiles**: Agents pass a single input key (`{ query }`, `{ url }`, `{ topic }`, `{ location }`, `{ country }`, `{ repo }`, `{ feed }`, `{ name }`, `{ mode }`) and the server asynchronously resolves clean edge-to-edge photos, programmatic ASCII photo art (`auto-ascii-photo-tile`), GIFs, HD videos, TMDB movies/actors, YouTube videos, NASA APOD/Mars/NEO, Art Institute of Chicago / Met Museum paintings (`auto-art-museum-tile`), OpenSky live flight radar (`auto-flight-radar-tile`), Open-Meteo AQI & UV (`auto-aqi-pollen-tile`), Hacker News stories (`auto-hackernews-tile`), Country snapshots with flags & World Bank population (`auto-country-tile`), GitHub repository stats (`auto-github-repo-tile`), JokeAPI jokes (`auto-joke-tile`), Playwright website screenshots, Firecrawl summaries, Open-Meteo weather, OpenStreetMap pins & routes, ESPN scores, crypto prices, dictionary words, books, Wikipedia, subreddits, cocktails, meals, Pokémon, NOAA aurora, USGS earthquakes, and pure-text Jeopardy! clues.
+  - **Structured Decision & Terminal Tiles**: `comparison-versus-tile` (side-by-side A vs B with flipping specs matrix), `timeline-milestones-tile` (chronological milestone track), `checklist-itinerary-tile` (progress-bar itinerary & checklist), `pros-cons-matrix-tile` (balanced two-column pros/cons card), `ascii-table-tile` (monospace data table / leaderboard with optional sparkbars), and `live-ascii-clock-tile` (live ticking ASCII block-character clock with day progress bar).
+  - **Live Homelab MCP Tiles**: Real-time Beszel telemetry, Home Assistant smart plugs/lights, Docker container fleet, **Docker Logs / Loki error tail** (`mcp-docker-logs-tile`), **Jackett indexer health & live torrent search** (`mcp-jackett-search-tile`), ASUS router & VPN, Jellyfin, Audiobookshelf, Navidrome, Music Assistant, and qBittorrent.
 - **Built-in Clocks, Simulations, Thinking Animations & On-the-Fly Drawing**:
   - `live-digital-clock` — live ticking digital + 3D flipping world clock
   - **16 Thinking Animations** — Conway/HighLife/Brian's Brain/Rule 30/Rule 110, psychedelic pixel shaders, Night Drive, Crane Valley, Moon Jellies, Event Horizon, Prism Knot, Synapse, Edge Runner, Chromatic Tide, Warp Flight, Flat Trace, Pixel Julia, Switchboard, Regatta, and Paper Tunnel with live previews, per-animation tuning and theme-aware color controls in Settings → Thinking.

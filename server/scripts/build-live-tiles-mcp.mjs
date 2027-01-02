@@ -687,5 +687,117 @@ window.addEventListener('hermes:data', e => render(e.detail || {}));
 setInterval(() => { if (hasBack) document.getElementById('flip').classList.toggle('flipped'); }, 8000);
 `,
     }),
+    tileArtifact({
+      slug: 'mcp-jackett-search-tile',
+      name: 'Jackett Torrent Indexer & Search Live MCP Tile',
+      description: 'Live Jackett indexer status & torrent search results tile! Pass `{}` to show configured Jackett indexers, or `{ query: "matrix 1080p" }` to search torrents across all indexers and display top seeded releases with size and tracker.',
+      tags: ['mcp-live', 'jackett', 'torrents', 'search', 'indexers', 'media', 'downloads'],
+      dataKeys: ['mcp_jackett', 'query', 'view'],
+      defaultData: {},
+      bgDark: 'linear-gradient(135deg, #1e293b, #0f172a)',
+      bgLight: 'linear-gradient(135deg, #334155, #1e293b)',
+      html: `<div class="tile"><div class="flip" id="flip">
+        <div class="face">
+          <div class="top"><span class="eyebrow">JACKETT INDEXERS</span><span class="pill" id="cnt">—</span></div>
+          <div class="mid" style="justify-content:center">
+            <div class="hero" id="hero">—</div>
+            <div class="sub" id="sub">Connecting to Oliver Jackett MCP…</div>
+          </div>
+          <div class="foot"><span id="topIdx"></span><span id="upd"></span></div>
+        </div>
+        <div class="face back">
+          <div class="top"><span class="eyebrow">CONFIGURED INDEXERS</span><span class="eyebrow">STATUS</span></div>
+          <div class="mid"><div class="rows" id="rows"></div></div>
+        </div>
+      </div></div>`,
+      js: `
+let hasList = false;
+function render(raw) {
+  applyTheme(raw);
+  const d = (raw && raw.mcp_jackett) || {};
+  if (!d.updatedAt && d.count === undefined) return;
+  const list = Array.isArray(d.indexers) ? d.indexers : [];
+  const healthy = list.filter(i => !i.lastError).length;
+  setText('cnt', healthy + '/' + (d.count ?? list.length) + ' OK');
+  setText('hero', (d.count ?? list.length) + ' Indexers');
+  setText('sub', healthy === list.length ? 'All public/private trackers ready' : ((list.length - healthy) + ' indexer warning(s)'));
+  setText('topIdx', list.slice(0, 3).map(i => i.name).join(' · '));
+  setText('upd', d.updatedAt ? new Date(d.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
+  hasList = list.length > 0;
+  const rows = document.getElementById('rows'); rows.innerHTML = '';
+  list.slice(0, 6).forEach(ix => {
+    const r = document.createElement('div'); r.className = 'row';
+    const a = document.createElement('span'); a.textContent = ix.name || ix.id;
+    const b = document.createElement('span'); b.textContent = ix.lastError ? 'WARN' : 'OK';
+    b.className = ix.lastError ? 'mcpv-warn' : 'mcpv-ok';
+    r.append(a, b); rows.appendChild(r);
+  });
+}
+render(window.HERMES_DATA || {});
+window.addEventListener('hermes:data', e => render(e.detail || {}));
+setInterval(() => { if (hasList) document.getElementById('flip').classList.toggle('flipped'); }, 8000);
+`,
+    }),
+    tileArtifact({
+      slug: 'mcp-docker-logs-tile',
+      name: 'Docker Logs & Error Tail Live MCP Monitor',
+      description: 'Live Docker container error summary & Loki log tail tile! Shows 1-hour error counts grouped by container on front and flips to the latest error log lines on back. Pass `{}` or `{ container: "hermes-agent" }` for a specific container log tail.',
+      tags: ['mcp-live', 'docker', 'logs', 'loki', 'errors', 'devops', 'homelab', 'terminal'],
+      dataKeys: ['mcp_docker_logs', 'container', 'view'],
+      defaultData: {},
+      bgDark: 'linear-gradient(135deg, #1f1216, #0b070a)',
+      bgLight: 'linear-gradient(135deg, #3b1822, #1a0c10)',
+      html: `<div class="tile"><div class="flip" id="flip">
+        <div class="face">
+          <div class="top"><span class="eyebrow">DOCKER LOGS · 1H</span><span class="pill" id="tot">—</span></div>
+          <div class="mid"><div class="rows" id="sumRows"></div></div>
+          <div class="foot"><span id="st">Connecting to Loki MCP…</span><span id="upd"></span></div>
+        </div>
+        <div class="face back">
+          <div class="top"><span class="eyebrow">RECENT ERROR TAIL</span><span class="eyebrow">LOKI</span></div>
+          <div class="mid"><div class="rows" id="errRows"></div></div>
+        </div>
+      </div></div>`,
+      js: `
+let hasTail = false;
+function render(raw) {
+  applyTheme(raw);
+  const d = (raw && raw.mcp_docker_logs) || {};
+  if (!d.updatedAt && d.totalErrors === undefined) return;
+  const total = Number(d.totalErrors || 0);
+  setText('tot', total + ' ERR');
+  setText('st', total === 0 ? 'All containers clean' : ((d.containers?.length || 0) + ' container(s) logging errors'));
+  setText('upd', d.updatedAt ? new Date(d.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
+  const sum = document.getElementById('sumRows'); sum.innerHTML = '';
+  const conts = Array.isArray(d.containers) ? d.containers : [];
+  if (!conts.length) {
+    const r = document.createElement('div'); r.className = 'row';
+    const a = document.createElement('span'); a.textContent = 'Zero errors in last hour';
+    const b = document.createElement('span'); b.textContent = 'CLEAN'; b.className = 'mcpv-ok';
+    r.append(a, b); sum.appendChild(r);
+  } else {
+    conts.slice(0, 5).forEach(c => {
+      const r = document.createElement('div'); r.className = 'row';
+      const a = document.createElement('span'); a.textContent = String(c.container || 'container') + (c.host ? ' · ' + c.host : '');
+      const b = document.createElement('span'); b.textContent = c.count + ' err'; b.className = 'mcpv-warn';
+      r.append(a, b); sum.appendChild(r);
+    });
+  }
+  const tail = Array.isArray(d.recentErrors) ? d.recentErrors : [];
+  hasTail = tail.length > 0;
+  const er = document.getElementById('errRows'); er.innerHTML = '';
+  tail.slice(0, 5).forEach(e => {
+    const r = document.createElement('div'); r.className = 'row';
+    const a = document.createElement('span'); a.textContent = String(e.container || 'log');
+    const b = document.createElement('span'); b.textContent = String(e.line || '').slice(0, 30);
+    b.className = 'mcpv-warn';
+    r.append(a, b); er.appendChild(r);
+  });
+}
+render(window.HERMES_DATA || {});
+window.addEventListener('hermes:data', e => render(e.detail || {}));
+setInterval(() => { if (hasTail) document.getElementById('flip').classList.toggle('flipped'); }, 7500);
+`,
+    }),
   ];
 }

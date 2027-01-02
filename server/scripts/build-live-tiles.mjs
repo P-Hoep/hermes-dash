@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { buildSets04To09 } from './build-live-tiles-sets-04-09.mjs';
 import { buildOliverMcpTiles } from './build-live-tiles-mcp.mjs';
 import { buildZeroKeyFunTiles } from './build-live-tiles-fun.mjs';
+import { buildExtendedLibraryTiles } from './build-live-tiles-extended.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SEED_DIR = path.resolve(__dirname, '../seed-artifacts');
@@ -1897,6 +1898,7 @@ const files = [
   ['10-live-tile-essentials.json', essentialTiles],
   ['11-oliver-mcp-live.json', buildOliverMcpTiles(tileArtifact)],
   ['12-zero-key-fun-live.json', buildZeroKeyFunTiles(tileArtifact)],
+  ['16-extended-library.json', buildExtendedLibraryTiles(tileArtifact)],
   ['13-glance.json', buildGlanceTiles(tileArtifact)],
   ['14-charts.json', buildCharts(tileArtifact)],
   ['15-thinking.json', buildThinkingTiles(tileArtifact)],
