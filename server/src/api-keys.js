@@ -9,6 +9,12 @@ import { config } from './config.js';
  */
 export const API_KEY_CATALOG = [
   {
+    envVar: 'FINNHUB_API_KEY',
+    label: 'Finnhub API Key',
+    hint: 'US stock quotes from finnhub.io.',
+    tiles: ['auto-stock-tile'],
+  },
+  {
     envVar: 'GIPHY_API_KEY',
     label: 'Giphy API Key',
     hint: 'Free key at developers.giphy.com — unlocks animated GIF Live Tiles.',

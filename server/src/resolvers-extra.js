@@ -599,6 +599,10 @@ export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAd
   if (slug === 'auto-llm-tile') {
     const prompt = String(out.prompt || out.query || out.question || '').trim();
     if (prompt && !out.text) {
+      if (!store.connectedClients) {
+        out.error = 'No active display viewers. Skipped text generation.';
+        return true;
+      }
       const apiKey = String(process.env.OPENCODE_GO_API_KEY || '').trim();
       const baseUrl = String(process.env.OPENCODE_GO_BASE_URL || 'https://opencode.ai/zen/go/v1').replace(/\/$/, '');
       const model = String(process.env.OPENCODE_GO_MODEL || 'deepseek-v4.1-flash').trim();
@@ -694,9 +698,17 @@ export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAd
     return true;
   }
   if (slug === 'auto-jeopardy-tile') {
-    if (!Array.isArray(out.clues) || !out.clues.length) {
+    if (Array.isArray(out.clues)) {
+      out.clues = out.clues.map(c => ({
+        ...c, clue: String(c?.clue || c?.question || '').trim(),
+        response: String(c?.response || c?.answer || '').trim(),
+      })).filter(c => c.clue && c.response);
+    }
+    const existingClues = Array.isArray(out.clues) ? out.clues : [];
+    const needMore = !out.waitForGuess && (existingClues.length === 0 || (existingClues.length === 1 && (out.topic || out.query || out.category)));
+    if (needMore) {
       const topic = String(out.topic || out.query || out.category || 'science and space').trim();
-      const count = Math.min(Math.max(Number(out.count) || 5, 1), 12);
+      const count = out.waitForGuess ? 1 : Math.min(Math.max(Number(out.count) || 5, 3), 12);
       const vectorUrl = String(process.env.VECTOR_STORE_MCP_URL || 'http://host.docker.internal:8340/mcp').trim();
       let token = String(process.env.OLIVER_MCP_TOKEN || config.authToken || '').trim();
       if (!token && process.env.AUTH_TOKEN_FILE && fs.existsSync(process.env.AUTH_TOKEN_FILE)) {
@@ -744,7 +756,7 @@ export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAd
             if (/\b(seen here|shown here|pictured here|heard here|following clip|this clip|this video|this photo|this picture|this image|you'?re seeing|you are seeing|on the monitor|at the monitor|look at the monitor|video clue|audio clue|clue crew|presents the clue|heard in the clip)\b/i.test(clueText)) return true;
             return false;
           };
-          const clues = rows
+          const fetched = rows
             .map((r) => {
               const m = r?.metadata || {};
               return {
@@ -759,17 +771,20 @@ export async function resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAd
               };
             })
             .filter((c) => c.clue && c.clue.length >= 15 && c.response && !isVideoOrInterviewClue(c._meta, c.clue))
-            .slice(0, count)
             .map(({ _meta, ...clean }) => clean);
+          const merged = existingClues.length
+            ? [...existingClues, ...fetched.filter((f) => f.clue !== existingClues[0].clue)].slice(0, count)
+            : fetched.slice(0, count);
           Object.assign(out, {
             topic,
-            totalFound: clues.length,
-            clues,
+            totalFound: merged.length,
+            clues: merged,
           });
         }
       } catch {
-        // leave honest fallback
+        if (!existingClues.length) out.error = 'Could not read Jeopardy clues from the vector store.';
       }
+      if (!out.clues?.length) out.error ||= 'No usable Jeopardy clues. Try a different topic.';
     }
     return true;
   }

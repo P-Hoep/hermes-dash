@@ -1,5 +1,8 @@
+import {options as thinkingOptions, switchboard} from './thinking.js?v=2';
+import life from './life.js?v=30';
+import { createNativeThinkingAnimation } from './thinking-native.js?v=1';
 // Hermes Display Web Renderer — real-time, composable, sandboxed visual surface
-import { initDisplayControls, applyLocalVisualFilters } from './controls.js?v=18';
+import { initDisplayControls, applyLocalVisualFilters } from './controls.js?v=28';
 
 const appRoot = document.getElementById('app-root');
 const bgImageLayer = document.getElementById('bg-image-layer');
@@ -27,6 +30,7 @@ if (isCaptureMode) {
 let state = null;
 const elementNodes = new Map();
 const sandboxFrames = new Map();
+const nativeThinkingTiles = new Map();
 const activeTimers = new Set();
 const activeObservers = new Set();
 
@@ -396,6 +400,20 @@ function buildSandboxedSrcdoc(content, initialData) {
   const html = typeof content === 'string' ? content : String(content?.html || '');
   const css = typeof content === 'object' && content ? String(content.css || '') : '';
   const js = typeof content === 'object' && content ? String(content.js || '') : '';
+  const monitor = `<script>
+    const reportTileFailure = () => parent.postMessage({type:'hermes:tile-failed'}, '*');
+    window.addEventListener('error', e => {
+      if (e instanceof ErrorEvent) reportTileFailure();
+      else if (e.target?.matches?.('img,video,audio')) {
+        setTimeout(() => {
+          const media = [...document.querySelectorAll('img,video,audio')];
+          if (media.includes(e.target) && !media.some(m => m.naturalWidth || m.readyState >= 2) &&
+              !document.body.innerText.trim()) reportTileFailure();
+        }, 500);
+      }
+    }, true);
+    window.addEventListener('unhandledrejection', reportTileFailure);
+  </script>`;
   const safeDataJson = JSON.stringify(absolutizeAssetUrls(initialData || {})).replace(/</g, '\\u003c');
 
   // Strict CSP blocks connections back to privileged APIs while allowing self-contained canvas/SVG/JS/inline styles
@@ -405,7 +423,7 @@ function buildSandboxedSrcdoc(content, initialData) {
   if (/<!doctype\s+html|<html[\s>]/i.test(html)) {
     return html.replace(
       /<head([^>]*)>/i,
-      `<head$1><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${css}</style><script>window.HERMES_DATA=${safeDataJson};window.addEventListener('message',e=>{if(e.data&&e.data.type==='hermes:data'){window.HERMES_DATA=e.data.data||{};window.dispatchEvent(new CustomEvent('hermes:data',{detail:window.HERMES_DATA}));}});</script>`
+      `<head$1><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${css}</style>${monitor}<script>window.HERMES_DATA=${safeDataJson};window.addEventListener('message',e=>{if(e.data&&e.data.type==='hermes:data'){window.HERMES_DATA=e.data.data||{};window.dispatchEvent(new CustomEvent('hermes:data',{detail:window.HERMES_DATA}));}});</script>`
     );
   }
 
@@ -421,6 +439,7 @@ function buildSandboxedSrcdoc(content, initialData) {
 </style>
 </head>
 <body>
+${monitor}
 ${html}
 <script>
   window.HERMES_DATA = ${safeDataJson};
@@ -434,6 +453,7 @@ ${html}
     ${js}
   } catch (err) {
     console.error('[hermes-sandbox]', err);
+    reportTileFailure();
   }
 </script>
 </body>
@@ -453,6 +473,7 @@ function resolveEffectiveMode(themeObj) {
 
 let displayControls = null;
 
+let animationColors;
 function getThemeContext() {
   const t = state?.theme || { palette: 'metro', mode: 'dark', colorFilter: 'none', tileRadius: 0, tileGap: 8, liveFlip: true };
   const local = displayControls ? displayControls.getLocalPrefs() : null;
@@ -472,6 +493,7 @@ function getThemeContext() {
   const effectiveCustomCss = [t.customCss || '', local?.customCss || ''].filter(Boolean).join('\n');
   return {
     palette: effectivePalette,
+    animationColors,
     mode: effectiveMode,
     colorFilter: effectiveColorFilter,
     customCss: effectiveCustomCss,
@@ -509,14 +531,13 @@ function applyTheme(themeObj) {
   const local = displayControls ? displayControls.getLocalPrefs() : null;
   applyLocalVisualFilters(local, themeObj || state?.theme);
   syncCustomCssTags((themeObj || state?.theme)?.customCss || '', local?.customCss || '');
-  // Notify all live sandboxed HTML artifacts so they update Day/Night & palette immediately!
-  for (const [id, entry] of elementNodes.entries()) {
-    if (entry.el.type === 'html') {
-      const frame = sandboxFrames.get(id);
-      const instanceData = entry.el.props?.instanceData || null;
-      const merged = { ...(state?.data || {}), ...(instanceData || {}), __theme: ctx };
-      frame?.contentWindow?.postMessage({ type: 'hermes:data', data: absolutizeAssetUrls(merged), elementId: id }, '*');
-    }
+  const css = getComputedStyle(document.body);
+  animationColors = ['--bg','--accent','--accent2','--text'].map(key=>css.getPropertyValue(key).trim());
+  if (ctx.accentColor) animationColors[1] = ctx.accentColor;
+  syncThinkingScreen();
+  for (const { node, el } of elementNodes.values()) {
+    if (el.props?.loading || node.dataset.fallback) showLife(node, {loading:!!el.props?.loading});
+    else if (el.type === 'html') queueTile(el.id);
   }
 }
 
@@ -938,26 +959,58 @@ function renderElementBody(body, el) {
       const lat = Number(obj.lat ?? 44.9778);
       const lon = Number(obj.lon ?? -93.265);
       const zoom = Math.min(Math.max(Number(obj.zoom ?? 14), 3), 18);
-      const bboxDelta = 0.35 / Math.pow(2, zoom - 10);
+      const layerMap = {
+        street: 'World_Street_Map',
+        topo: 'World_Topo_Map',
+        satellite: 'World_Imagery',
+        dark: 'Canvas/World_Dark_Gray_Base',
+      };
+      const layer = layerMap[String(obj.style || 'street').toLowerCase()] || layerMap.street;
       const wrap = document.createElement('div');
-      wrap.style.cssText = 'position:relative;flex:1;width:100%;height:100%;border-radius:14px;overflow:hidden;';
-      const iframe = document.createElement('iframe');
-      iframe.className = 'el-sandbox-frame';
-      iframe.style.cssText = 'width:100%;height:100%;border:0;';
-      iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-      iframe.setAttribute('referrerpolicy', 'no-referrer');
-      iframe.src = `https://www.openstreetmap.org/export/embed.html?bbox=${lon - bboxDelta},${lat - bboxDelta},${lon + bboxDelta},${lat + bboxDelta}&layer=mapnik&marker=${lat},${lon}`;
-      wrap.appendChild(iframe);
+      wrap.style.cssText = 'position:relative;flex:1;width:100%;height:100%;border-radius:14px;overflow:hidden;background:#0f172a;';
+      const grid = document.createElement('div');
+      grid.style.cssText = 'position:absolute;inset:0;overflow:hidden;';
+      const renderTiles = () => {
+        grid.innerHTML = '';
+        const n = Math.pow(2, zoom);
+        const latRad = (lat * Math.PI) / 180;
+        const xf = ((lon + 180) / 360) * n;
+        const yf = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+        const cx = Math.floor(xf), cy = Math.floor(yf);
+        const offX = (xf - cx) * 256, offY = (yf - cy) * 256;
+        const rect = wrap.getBoundingClientRect();
+        const w = rect.width || 640, h = rect.height || 360;
+        const rx = Math.min(4, Math.max(1, Math.ceil(w / 512) + 1));
+        const ry = Math.min(3, Math.max(1, Math.ceil(h / 512) + 1));
+        for (let dx = -rx; dx <= rx; dx++) {
+          for (let dy = -ry; dy <= ry; dy++) {
+            const tx = ((cx + dx) % n + n) % n;
+            const ty = cy + dy;
+            if (ty < 0 || ty >= n) continue;
+            const im = document.createElement('img');
+            im.style.cssText = `position:absolute;width:256px;height:256px;left:${Math.round(w / 2 - offX + dx * 256)}px;top:${Math.round(h / 2 - offY + dy * 256)}px;`;
+            im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/${layer}/MapServer/tile/${zoom}/${ty}/${tx}`;
+            grid.appendChild(im);
+          }
+        }
+      };
+      const pin = document.createElement('div');
+      pin.textContent = '📍';
+      pin.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-85%);font-size:38px;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.75));pointer-events:none;z-index:2;';
+      wrap.append(grid, pin);
+      requestAnimationFrame(renderTiles);
+      const ro = new ResizeObserver(renderTiles);
+      ro.observe(wrap);
 
       if (obj.address || obj.label || obj.note) {
         const badge = document.createElement('div');
         badge.style.cssText =
-          'position:absolute;left:18px;bottom:18px;max-width:min(540px,80%);padding:14px 18px;border-radius:16px;background:rgba(7,9,19,0.88);border:1px solid rgba(124,92,255,0.45);backdrop-filter:blur(16px);color:#f8fafc;box-shadow:0 16px 40px rgba(0,0,0,0.5);';
+          'position:absolute;left:18px;bottom:18px;max-width:min(540px,80%);padding:14px 18px;border-radius:16px;background:rgba(7,9,19,0.88);border:1px solid rgba(124,92,255,0.45);backdrop-filter:blur(16px);color:#f8fafc;box-shadow:0 16px 40px rgba(0,0,0,0.5);z-index:3;';
         badge.innerHTML = `
           <div style="font-size:1.15rem;font-weight:700;margin-bottom:4px;">📍 ${escHtml(interpolateText(obj.label || el.title || 'Location'))}</div>
           ${obj.address ? `<div style="font-size:0.95rem;color:#cbd5e1;line-height:1.35;">${escHtml(interpolateText(obj.address))}</div>` : ''}
           ${obj.note ? `<div style="font-size:0.9rem;color:#22d3ee;margin-top:4px;font-weight:600;">${escHtml(interpolateText(obj.note))}</div>` : ''}
-          <div style="font-size:0.78rem;color:#64748b;margin-top:6px;font-variant-numeric:tabular-nums;">${lat.toFixed(5)}, ${lon.toFixed(5)} · OpenStreetMap</div>
+          <div style="font-size:0.78rem;color:#64748b;margin-top:6px;font-variant-numeric:tabular-nums;">${lat.toFixed(5)}, ${lon.toFixed(5)} · Esri ArcGIS</div>
         `;
         wrap.appendChild(badge);
       }
@@ -976,13 +1029,30 @@ function renderElementBody(body, el) {
     }
 
     case 'html': {
+      const slug = el.props?.artifactSlug;
+      const mergedData = tileData(el);
+      if (slug && Object.prototype.hasOwnProperty.call(thinkingOptions, slug) && content && content.js) {
+        const host = document.createElement('div');
+        host.style.cssText = 'position:relative;flex:1;width:100%;height:100%;overflow:hidden;';
+        const pixelated = String(slug).includes('pixel') || /image-rendering\s*:\s*pixelated/i.test(String(content.css || ''));
+        const anim = createNativeThinkingAnimation(content, mergedData, {
+          width: host.clientWidth || 320,
+          height: host.clientHeight || 240,
+          pixelated,
+        });
+        anim.element.style.position = 'absolute';
+        anim.element.style.inset = '0';
+        host.appendChild(anim.element);
+        body.appendChild(host);
+        nativeThinkingTiles.set(el.id, { anim, lastData: JSON.stringify(mergedData) });
+        break;
+      }
       const iframe = document.createElement('iframe');
       iframe.className = 'el-sandbox-frame';
       // Strictly isolated opaque origin: NO allow-same-origin -> cannot touch cookies, /mcp, or /api!
       iframe.setAttribute('sandbox', 'allow-scripts');
       iframe.setAttribute('referrerpolicy', 'no-referrer');
-      const instanceData = el.props?.instanceData && typeof el.props.instanceData === 'object' ? el.props.instanceData : null;
-      const mergedData = { ...(state?.data || {}), ...(instanceData || {}), __theme: getThemeContext() };
+      iframe.lastData = JSON.stringify(mergedData);
       iframe.srcdoc = buildSandboxedSrcdoc(content, mergedData);
       sandboxFrames.set(el.id, iframe);
 
@@ -1023,6 +1093,7 @@ function renderElementBody(body, el) {
       if (typeof ResizeObserver !== 'undefined') {
         const ro = new ResizeObserver(fitFrame);
         ro.observe(host);
+        iframe.tileObserver = ro;
         activeObservers.add(ro);
       }
       break;
@@ -1155,28 +1226,139 @@ function attachAutoScroll(container) {
   }, 350);
 }
 
+// Local substitute only. Keep the slot and its remote state intact so that
+// a late Hermes fill or a successful feed retry can replace it in place.
+function getThinkingSpec() {
+  const t = state?.thinkingTile;
+  if (t && t.code && typeof t.code === 'object') {
+    return {
+      slug: t.slug || 'live-cellular-automata',
+      code: t.code,
+      data: { ...(t.data || {}), __theme: getThemeContext() },
+    };
+  }
+  return {
+    slug: 'live-cellular-automata',
+    code: life,
+    data: { rule: 'life', palette: 'cyan', __theme: getThemeContext() },
+  };
+}
+
+// Prepaint one full-size frame, then sleep until the server announces a query.
+// Keep it in place: moving an iframe reloads the document on Fire TV.
+let thinkingScreen;
+function syncThinkingScreen() {
+  const spec = state?.thinkingTile;
+  if (!spec?.code || !Object.prototype.hasOwnProperty.call(thinkingOptions,spec.slug)) {
+    thinkingScreen?.remove();
+    thinkingScreen = null;
+    return false;
+  }
+  const scene = state.scene;
+  const active = !!scene?.transient && scene.elements?.length === 1 &&
+    scene.elements[0].props?.slot === 'thinking_boot';
+  const data = getThinkingSpec().data;
+  const signature = JSON.stringify([spec.slug,spec.version,data]);
+  if (spec.slug === 'thinking-switchboard') {
+    if (thinkingScreen?.signature !== signature) {
+      thinkingScreen?.remove();
+      thinkingScreen = switchboard(data);
+      thinkingScreen.id = 'thinking-screen';
+      thinkingScreen.signature = signature;
+      Object.assign(thinkingScreen.style, {position:'fixed',inset:'0',width:'100%',height:'100%',zIndex:'29',pointerEvents:'none'});
+      appRoot.appendChild(thinkingScreen);
+    }
+    thinkingScreen.active = active;
+    thinkingScreen.style.visibility = active ? 'visible' : 'hidden';
+    if (active) thinkingScreen.unpauseAnimations();
+    else thinkingScreen.pauseAnimations();
+    return active;
+  }
+  if (!thinkingScreen || thinkingScreen.signature !== signature || (thinkingScreen.active && !active)) {
+    thinkingScreen?.remove();
+    const frame = document.createElement('iframe');
+    frame.id = 'thinking-screen';
+    frame.title = 'Thinking';
+    frame.tabIndex = -1;
+    frame.setAttribute('sandbox','allow-scripts');
+    frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:29;pointer-events:none;visibility:hidden';
+    frame.signature = signature;
+    frame.srcdoc = buildSandboxedSrcdoc(spec.code,{...data,__standby:true});
+    frame.onload = () => {
+      if (frame.active) frame.contentWindow.postMessage({type:'hermes:data',data},'*');
+    };
+    thinkingScreen = frame;
+    appRoot.appendChild(frame);
+  }
+  if (active && !thinkingScreen.active) {
+    thinkingScreen.style.visibility='visible';
+    thinkingScreen.contentWindow.postMessage({type:'hermes:data',data},'*');
+  }
+  thinkingScreen.active = active;
+  return active;
+}
+
+function showLife(shell, { loading = false } = {}) {
+  const spec = getThinkingSpec();
+  const signature = JSON.stringify([spec.slug, spec.data]);
+  if ((loading ? shell.dataset.loadingLife : shell.dataset.fallback) === spec.slug && shell.thinkingSignature === signature) return;
+  shell._thinkingAnim?.destroy?.();
+  shell._thinkingAnim = null;
+  shell.thinkingSignature = signature;
+  if (loading) {
+    shell.dataset.loadingLife = spec.slug;
+    shell.classList.add('is-tile-loading');
+  } else {
+    shell.dataset.fallback = spec.slug;
+    delete shell.dataset.loadingLife;
+    shell.classList.remove('is-tile-loading');
+  }
+  let frame;
+  if (spec.slug === 'thinking-switchboard') {
+    frame = switchboard(spec.data);
+    Object.assign(frame.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', border: '0', pointerEvents: 'none' });
+  } else {
+    const rect = shell.getBoundingClientRect();
+    const width = rect.width > 8 ? rect.width : Math.max(220, Math.round((window.innerWidth || 1920) / 6));
+    const height = rect.height > 8 ? rect.height : Math.max(160, Math.round((window.innerHeight || 1080) / 4));
+    const pixelated = String(spec.slug).includes('pixel') || /image-rendering\s*:\s*pixelated/i.test(String(spec.code?.css || ''));
+    const anim = createNativeThinkingAnimation(spec.code, spec.data, { width, height, pixelated });
+    shell._thinkingAnim = anim;
+    frame = anim.element;
+    Object.assign(frame.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', border: '0', pointerEvents: 'none' });
+  }
+  // Never stagger a placeholder. The incoming result can animate once ready.
+  shell.style.animation = 'none';
+  const shield = shell.querySelector('.tile-click-shield');
+  shell.replaceChildren(frame);
+  if (shield) shell.appendChild(shield);
+}
+window.addEventListener('message', event => {
+  if (!event.source || event.data?.type !== 'hermes:tile-failed') return;
+  for (const [id, frame] of sandboxFrames) {
+    if (event.source !== frame.contentWindow) continue;
+    const entry = elementNodes.get(id);
+    if (!entry?.el.props?.artifactSlug) return;
+    frame.tileObserver?.disconnect();
+    activeObservers.delete(frame.tileObserver);
+    sandboxFrames.delete(id);
+    showLife(entry.node);
+    return;
+  }
+});
+
 function buildElementShell(el, sceneLayout) {
   const shell = document.createElement('article');
   shell.dataset.elId = el.id;
   applyShellStyles(shell, el, sceneLayout);
 
-  // Async non-blocking Live Tile loading state (clean flat Metro tile with sliding progress bar)
+  // Async non-blocking Live Tile loading state — show pure Conway's Game of Life until populated
+  if (el.props?.loadError && !el.props.loading) {
+    showLife(shell);
+    return shell;
+  }
   if (el.props?.loading) {
-    shell.classList.add('is-tile-loading');
-    const loader = document.createElement('div');
-    loader.className = 'tile-loader';
-
-    const eyebrow = document.createElement('div');
-    eyebrow.className = 'tile-loader-eyebrow';
-    eyebrow.textContent = 'LOADING';
-    const lbl = document.createElement('div');
-    lbl.className = 'tile-loader-label';
-    lbl.textContent = String(el.props?.loadingLabel || el.title || 'Updating tile…');
-    const bar = document.createElement('div');
-    bar.className = 'tile-loader-bar';
-
-    loader.append(eyebrow, lbl, bar);
-    shell.appendChild(loader);
+    showLife(shell, { loading: true });
     return shell;
   }
 
@@ -1339,16 +1521,81 @@ function applyBackground(scene) {
   ambientMode = bg.type || state?.ambient?.mode || 'aurora';
 }
 
+// Keep the pattern over a replacement HTML tile until its first painted
+// frame. Never move the incoming iframe or expose its empty document.
+function bridgeSwitchboard(node, el) {
+  node.style.animation = 'none';
+  const frame = sandboxFrames.get(el.id);
+  if (!frame || el.props?.loading || el.props?.loadError) return;
+  const cover = switchboard(getThinkingSpec().data);
+  Object.assign(cover.style, {position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'10'});
+  node.appendChild(cover);
+  const timeout = setTimeout(() => cover.remove(), 2500);
+  frame.addEventListener('load', () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      clearTimeout(timeout);
+      cover.remove();
+    }));
+  }, {once:true});
+}
+
+function elementGridCells(el, cols, rows) {
+  const cs = Math.max(1, Math.min(cols, Number(el?.layout?.colSpan) || 1));
+  const rs = Math.max(1, Math.min(rows, Number(el?.layout?.rowSpan) || 1));
+  return cs * rs;
+}
+
+function elementFitsCurrentGrid(el) {
+  const scene = state?.scene;
+  if (!scene || el.overlay) return true;
+  if (scene.layout !== 'grid' && scene.layout !== 'dashboard') return true;
+  const cols = Math.max(1, Number(scene.columns) || (scene.elements.length <= 2 ? Math.max(1, scene.elements.length) : 2));
+  const baseRows = Math.max(1, Number(scene.rows) || 1);
+  const rows = Number(scene.rows) > 0
+    ? baseRows
+    : Math.max(1, Math.ceil(scene.elements.reduce((sum, e) => sum + elementGridCells(e, cols, baseRows), 0) / cols));
+  const capacity = cols * rows;
+  let used = 0;
+  for (const e of scene.elements) {
+    if (e.id === el.id || e.overlay) continue;
+    used += elementGridCells(e, cols, rows);
+  }
+  return used + elementGridCells(el, cols, rows) <= capacity;
+}
+
 function renderScene(scene) {
+  // Moving an iframe in the DOM reloads it on older WebViews. Reflow via CSS order.
+  const leavingSwitchboard = state?.thinkingTile?.slug === 'thinking-switchboard' &&
+    (thinkingScreen?.active || sceneStage.querySelector('[data-loading-life="thinking-switchboard"]'));
+  const previous = new Map();
+  const moving = [];
+  const morph = scene?.layout === 'dashboard' && scene.mode !== 'ambient' &&
+    sceneStage.classList.contains('layout-dashboard') && scene.elements?.length;
+  if (morph) {
+    for (const { node, el } of elementNodes.values()) {
+      const frame = sandboxFrames.get(el.id);
+      if (!el.props?.tileKey || !frame || el.overlay || el.props.loading) continue;
+      const list = previous.get(el.props.tileKey) || [];
+      list.push({ node, frame, el, rect: node.getBoundingClientRect() });
+      previous.set(el.props.tileKey, list);
+      activeObservers.delete(frame.tileObserver);
+    }
+  }
   clearTimers();
   displayControls?.onSceneReset?.();
   elementNodes.clear();
   sandboxFrames.clear();
-  sceneStage.innerHTML = '';
-  overlayStage.innerHTML = '';
+  if (!morph) sceneStage.innerHTML = '';
+  overlayStage.replaceChildren();
 
   applyBackground(scene);
   renderAmbientMetadata(state?.ambient);
+  if (thinkingScreen?.active) {
+    for (const items of previous.values()) for (const item of items) item.frame.tileObserver?.disconnect();
+    sceneStage.replaceChildren();
+    ambientOverlay.classList.add('hidden');
+    return;
+  }
 
   const isAmbient = !scene || scene.mode === 'ambient' || !scene.elements || scene.elements.length === 0;
   ambientOverlay.classList.toggle('hidden', !isAmbient);
@@ -1366,14 +1613,31 @@ function renderScene(scene) {
   // Windows Live Tiles are strictly edge-to-edge with 0px outer screen margins
   sceneStage.style.padding = '0';
 
+  let visibleElements = scene.elements;
   if (layout === 'grid' || layout === 'dashboard') {
-    const cols = scene.columns || (scene.elements.length <= 2 ? Math.max(1, scene.elements.length) : 2);
-    const totalCells = scene.elements.reduce((sum, el) => {
-      const cs = Math.min(cols, Number(el.layout?.colSpan) || 1);
-      const rs = Number(el.layout?.rowSpan) || 1;
-      return sum + cs * rs;
-    }, 0);
-    const rows = Math.max(scene.rows || 1, Math.ceil(totalCells / cols));
+    const cols = Math.max(1, Number(scene.columns) || (scene.elements.length <= 2 ? Math.max(1, scene.elements.length) : 2));
+    const preRows = Number(scene.rows) > 0 ? Math.max(1, Number(scene.rows)) : 6;
+    const allCells = scene.elements.reduce((sum, el) => sum + elementGridCells(el, cols, preRows), 0);
+    const declaredRows = Number(scene.rows) > 0 ? Math.max(1, Number(scene.rows)) : Math.max(1, Math.ceil(allCells / cols));
+    const capacity = cols * declaredRows;
+    let usedCells = 0;
+    visibleElements = [];
+    for (const el of scene.elements) {
+      if (el.overlay) {
+        visibleElements.push(el);
+        continue;
+      }
+      const cells = elementGridCells(el, cols, declaredRows);
+      if (usedCells + cells > capacity) {
+        // Defensive guard: never render a stray overflow tile (e.g. stale
+        // update_panel_slot add) that would create an implicit extra grid row.
+        console.warn('[hermes-display] ignoring overflow tile outside grid capacity:', el.id);
+        continue;
+      }
+      usedCells += cells;
+      visibleElements.push(el);
+    }
+    const rows = Math.max(declaredRows, Math.ceil(usedCells / cols));
     sceneStage.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
     sceneStage.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
     sceneStage.style.gridAutoRows = 'minmax(0, 1fr)';
@@ -1383,9 +1647,26 @@ function renderScene(scene) {
     sceneStage.style.gridAutoRows = '';
   }
 
-  scene.elements.forEach((el, idx) => {
+  visibleElements.forEach((el, idx) => {
+    const match = !el.overlay && !el.props?.loadError && !el.props?.loading && previous.get(el.props?.tileKey)?.shift();
+    if (match && JSON.stringify(match.el.content) === JSON.stringify(el.content)) {
+      const { node, frame, rect } = match;
+      node.dataset.elId = el.id;
+      applyShellStyles(node, el, layout);
+      node.style.order = idx;
+      node.style.animation = 'none';
+      elementNodes.set(el.id, { el, node });
+      sandboxFrames.set(el.id, frame);
+      if (frame.tileObserver) activeObservers.add(frame.tileObserver);
+      moving.push({ node, rect });
+      return;
+    }
+    match?.frame?.tileObserver?.disconnect();
     const node = buildElementShell(el, layout);
-    if (isCaptureMode) {
+    node.style.order = idx;
+    if (leavingSwitchboard && !isCaptureMode && !el.overlay) {
+      bridgeSwitchboard(node, el);
+    } else if (isCaptureMode || el.props?.loading || node.dataset.fallback) {
       node.style.animation = 'none';
       node.style.animationDelay = '0ms';
     } else {
@@ -1397,11 +1678,40 @@ function renderScene(scene) {
     if (el.overlay) overlayStage.appendChild(node);
     else sceneStage.appendChild(node);
   });
+  for (const [id, entry] of Array.from(nativeThinkingTiles.entries())) {
+    if (!elementNodes.has(id)) {
+      entry.anim.destroy();
+      nativeThinkingTiles.delete(id);
+    }
+  }
+  if (morph) {
+    for (const list of previous.values()) for (const item of list) item.frame.tileObserver?.disconnect();
+    const keep = new Set(Array.from(elementNodes.values(), e => e.node));
+    for (const old of Array.from(sceneStage.children)) if (!keep.has(old)) old.remove();
+    applyTheme(state?.theme);
+    if (!isCaptureMode && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const { node, rect } of moving) {
+        const to = node.getBoundingClientRect();
+        if (!to.width || !to.height || !node.animate) continue;
+        const x = rect.left - to.left + (rect.width - to.width) / 2;
+        const y = rect.top - to.top + (rect.height - to.height) / 2;
+        node.animate([
+          { transformOrigin: 'center', transform: `translate(${x}px,${y}px) scale(${rect.width/to.width},${rect.height/to.height})` },
+          { transformOrigin: 'center', transform: 'none' },
+        ], { duration: 480, easing: 'cubic-bezier(.2,.75,.2,1)' });
+      }
+    }
+  }
 }
 
 function addOrUpdateElementInPlace(el) {
   if (!state?.scene) return;
+  const existing = elementNodes.get(el.id);
   const idx = state.scene.elements.findIndex((x) => x.id === el.id);
+  if (idx < 0 && !elementFitsCurrentGrid(el)) {
+    console.warn('[hermes-display] ignoring stray element that exceeds current grid capacity:', el.id);
+    return;
+  }
   if (idx >= 0) state.scene.elements[idx] = el;
   else state.scene.elements.push(el);
   state.scene.mode = 'scene';
@@ -1409,12 +1719,35 @@ function addOrUpdateElementInPlace(el) {
   ambientOverlay.classList.add('hidden');
   sceneStage.classList.remove('hidden');
 
-  const existing = elementNodes.get(el.id);
+  const frame = sandboxFrames.get(el.id);
+  if (existing?.el.props?.loading && el.props?.loading) {
+    existing.el = el;
+    return;
+  }
+  if (frame && !el.props?.loadError && el.props?.tileKey && existing?.el.props?.tileKey === el.props.tileKey && !el.props.loading &&
+      JSON.stringify(existing.el.content) === JSON.stringify(el.content) &&
+      (el.props.artifactSlug === 'auto-stock-tile' || el.props.artifactSlug?.startsWith('mcp-') || JSON.stringify(existing.el.props.instanceData) === JSON.stringify(el.props.instanceData))) {
+    existing.el = el;
+    queueTile(el.id);
+    return;
+  }
+  frame?.tileObserver?.disconnect();
+  activeObservers.delete(frame?.tileObserver);
+  sandboxFrames.delete(el.id);
+  const oldNative = nativeThinkingTiles.get(el.id);
+  if (oldNative) {
+    oldNative.anim.destroy();
+    nativeThinkingTiles.delete(el.id);
+  }
   const nextNode = buildElementShell(el, state.scene.layout || 'fullscreen');
+  nextNode.style.order = existing?.node.style.order || String(state.scene.elements.length);
   if (!el.overlay && !isCaptureMode) displayControls?.decorateTileShell?.(nextNode);
   if (existing) {
     if (existing.node.classList.contains('is-expanded')) {
       nextNode.classList.add('is-expanded');
+    }
+    if (existing.node.dataset.loadingLife === 'thinking-switchboard' && !isCaptureMode) {
+      bridgeSwitchboard(nextNode, el);
     }
     existing.node.replaceWith(nextNode);
   } else if (el.overlay) {
@@ -1431,6 +1764,11 @@ function removeElementInPlace(id) {
     existing.node.remove();
     elementNodes.delete(id);
     sandboxFrames.delete(id);
+    const native = nativeThinkingTiles.get(id);
+    if (native) {
+      native.anim.destroy();
+      nativeThinkingTiles.delete(id);
+    }
   }
   if (state?.scene) {
     state.scene.elements = state.scene.elements.filter((x) => x.id !== id);
@@ -1442,18 +1780,115 @@ function removeElementInPlace(id) {
   }
 }
 
-function refreshDataBoundElements() {
-  for (const [id, entry] of elementNodes.entries()) {
-    const el = entry.el;
+function showMcpFreshness() {
+  for (const { node, el } of elementNodes.values()) {
+    const props = el.props;
+    if (!props?.artifactSlug?.startsWith('mcp-') || props.loading) continue;
+    const instance = props.instanceData || {};
+    const data = instance.mcpView || state?.data?.[props.dataKeys?.find(k => k.startsWith('mcp_'))];
+    const last = Date.parse(props.confirmedAt || data?.updatedAt);
+    const failed = props.refreshFailed || instance.error || data?.refreshFailed;
+    const limit = props.artifactSlug === 'mcp-vectors-live' ? 130000 :
+      /music-assistant|navidrome|jellyfin|qbittorrent|smart-plugs|beszel/.test(props.artifactSlug) ? 40000 : 75000;
+    let badge = node.querySelector('.feed-stale');
+    if (!failed && !(Date.now() - last > limit)) {
+      badge?.remove();
+      continue;
+    }
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'feed-stale';
+      node.appendChild(badge);
+    }
+    badge.textContent = last && !(instance.error && !instance.mcpView)
+      ? 'Last confirmed ' + new Date(last).toLocaleTimeString() + ' · Retrying'
+      : 'Unavailable · Retrying';
+  }
+}
+setInterval(showMcpFreshness, 5000);
+
+// Instance inputs override feeds. Custom HTML with no subscriptions keeps
+// receiving the global data bag for backward compatibility.
+function subscriptions(el) {
+  const p = el.props || {};
+  const keys = new Set(p.dataKeys || []);
+  if (!keys.size && !p.artifactSlug?.startsWith('glance-')) return null;
+  if (p.instanceData?.mcpView) return new Set();
+  if (p.instanceData?.newsKey) keys.add(p.instanceData.newsKey);
+  if (p.instanceData?.weatherKey) keys.add(p.instanceData.weatherKey);
+  else if (p.artifactSlug?.startsWith('glance-')) keys.add('weatherForecast');
+  if (p.artifactSlug === 'auto-stock-tile') {
+    for (const key of ['price', 'percent', 'high', 'low', 'asOf']) keys.add(key);
+  }
+  return keys;
+}
+
+function tileData(el) {
+  const keys = subscriptions(el);
+  const shared = state?.data || {};
+  const data = keys ? Object.fromEntries([...keys].filter(k => Object.prototype.hasOwnProperty.call(shared,k)).map(k => [k, shared[k]])) : shared;
+  if (el.props?.slot === 'thinking_boot' && el.props.artifactSlug === state?.thinkingTile?.slug) return getThinkingSpec().data;
+  const instance = el.props?.instanceData;
+  if (Object.prototype.hasOwnProperty.call(thinkingOptions,el.props?.artifactSlug)) {
+    return {...instance,tuning:instance?.tuning || state?.settings?.thinkingOptions?.[el.props.artifactSlug] || {},__theme:getThemeContext()};
+  }
+  if (instance?.newsKey) return { ...instance, news: shared[instance.newsKey], __theme: getThemeContext() };
+  return { ...data, ...instance, __theme: getThemeContext() };
+}
+
+const dirtyTiles = new Set();
+let scheduled = false;
+function queueTile(id) {
+  dirtyTiles.add(id);
+  if (!scheduled) {
+    scheduled = true;
+    requestAnimationFrame(flushTiles);
+  }
+}
+function flushTiles() {
+  scheduled = false;
+  const start = performance.now();
+  for (const id of dirtyTiles) {
+    dirtyTiles.delete(id);
+    const entry = elementNodes.get(id);
+    if (!entry) continue;
+    const { el, node } = entry;
     if (el.type === 'html') {
+      const native = nativeThinkingTiles.get(id);
+      if (native) {
+        const data = tileData(el);
+        const signature = JSON.stringify(data);
+        if (native.lastData === signature) continue;
+        native.lastData = signature;
+        native.anim.update(data);
+        continue;
+      }
       const frame = sandboxFrames.get(id);
-      const instanceData = el.props?.instanceData && typeof el.props.instanceData === 'object' ? el.props.instanceData : null;
-      const mergedData = instanceData ? { ...(state?.data || {}), ...instanceData } : state?.data || {};
-      frame?.contentWindow?.postMessage({ type: 'hermes:data', data: absolutizeAssetUrls(mergedData), elementId: id }, '*');
-    } else if (el.dataKey || JSON.stringify(el).includes('{{data.')) {
-      const body = entry.node.querySelector('.el-body');
+      if (!frame) continue;
+      const data = tileData(el);
+      const signature = JSON.stringify(data);
+      if (frame.lastData === signature) continue;
+      frame.lastData = signature;
+      frame.contentWindow?.postMessage({ type: 'hermes:data', data: absolutizeAssetUrls(data), elementId: id }, '*');
+    } else {
+      const body = node.querySelector('.el-body');
       if (body) renderElementBody(body, el);
     }
+    if (performance.now() - start > 4) break;
+  }
+  if (dirtyTiles.size) {
+    scheduled = true;
+    requestAnimationFrame(flushTiles);
+  }
+}
+function refreshDataBoundElements(changed) {
+  if (changed && !changed.length) return;
+  for (const [id, { el }] of elementNodes) {
+    if (el.type === 'html') {
+      const keys = subscriptions(el);
+      if (keys && changed && !changed.some(k => keys.has(k) && !Object.prototype.hasOwnProperty.call(el.props?.instanceData || {}, k))) continue;
+      queueTile(id);
+    } else if (el.dataKey || JSON.stringify(el).includes('{{data.')) queueTile(id);
   }
 }
 
@@ -1782,6 +2217,14 @@ function setConnectionStatus(cls, text) {
   statusText.textContent = text;
 }
 
+function reportViewer() {
+  if (!isCaptureMode && ws?.readyState === 1) {
+    ws.send(JSON.stringify({ type: 'viewer', deltas: true, visible: document.visibilityState === 'visible' }));
+  }
+}
+document.addEventListener('visibilitychange', reportViewer);
+setInterval(reportViewer, 10000);
+
 function connectWs() {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const url = `${proto}//${window.location.host}/ws`;
@@ -1790,6 +2233,7 @@ function connectWs() {
   ws = new WebSocket(url);
   ws.addEventListener('open', () => {
     reconnectDelay = 1000;
+    reportViewer();
     setConnectionStatus('connected', 'Live');
   });
 
@@ -1817,10 +2261,32 @@ function connectWs() {
       case 'element:remove':
         removeElementInPlace(msg.id);
         break;
+      case 'live:update': {
+        if (!state) break;
+        state.revision = msg.revision;
+        state.data = { ...state.data, ...msg.changed };
+        for (const [k, updatedAt] of Object.entries(msg.confirmed)) {
+          if (state.data[k]) state.data[k].updatedAt = updatedAt;
+        }
+        if (msg.sceneId === state.scene?.id) {
+          for (const [id, patch] of Object.entries(msg.slots)) {
+            const el = elementNodes.get(id)?.el;
+            if (!el) continue;
+            if (Object.keys(patch).every(k => k === 'confirmedAt')) {
+              Object.assign(el.props, patch);
+            } else {
+              addOrUpdateElementInPlace({ ...el, props: { ...el.props, ...patch } });
+            }
+          }
+        }
+        refreshDataBoundElements(Object.keys(msg.changed));
+        showMcpFreshness();
+        break;
+      }
       case 'data:update':
         if (state) {
-          state.data = msg.data || {};
-          refreshDataBoundElements();
+          state.data = msg.data || { ...state.data, ...msg.changed };
+          refreshDataBoundElements(msg.changed && Object.keys(msg.changed));
         }
         break;
       case 'notify:add':
@@ -1856,6 +2322,15 @@ function connectWs() {
       case 'settings:update':
         if (state) {
           state.settings = msg.settings;
+          if (msg.thinkingTile) {
+            state.thinkingTile = msg.thinkingTile;
+            syncThinkingScreen();
+            for (const { node, el } of elementNodes.values()) {
+              if (!el.props?.loading && !node.dataset.fallback && Object.prototype.hasOwnProperty.call(thinkingOptions,el.props?.artifactSlug)) queueTile(el.id);
+              else if (el.props?.loading) showLife(node, { loading: true });
+              else if (node.dataset.fallback) showLife(node, { loading: false });
+            }
+          }
           displayControls?.onSettingsBroadcast?.(msg.settings);
         }
         break;
@@ -1913,6 +2388,7 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
 
 if (!isCaptureMode) {
   displayControls = initDisplayControls({
+    getThemeContext,
     getState: () => state,
     onLocalPrefsChanged: () => applyTheme(state?.theme),
     buildPreviewDoc: (code, data) => buildSandboxedSrcdoc(code, { ...data, __theme: getThemeContext() }),

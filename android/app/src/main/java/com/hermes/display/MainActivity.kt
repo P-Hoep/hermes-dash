@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -111,11 +113,21 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun buildLayout() {
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#070913"))
-        }
+        val root = FrameLayout(this)
 
-        webView = WebView(this).apply {
+        // Draw directly into the accelerated window. A separate hardware layer
+        // would cache a full-screen texture that animated tiles invalidate.
+        webView = object : WebView(this@MainActivity) {
+            private var reportedAcceleration = false
+
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                if (!reportedAcceleration && isAttachedToWindow) {
+                    reportedAcceleration = true
+                    Log.i("HermesDisplay", "WebView acceleration: view=$isHardwareAccelerated canvas=${canvas.isHardwareAccelerated}")
+                }
+            }
+        }.apply {
             setBackgroundColor(Color.parseColor("#070913"))
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -210,6 +222,8 @@ class MainActivity : Activity() {
         root.addView(hudBar)
 
         setContentView(root)
+        // Keep the launch background until the opaque WebView covers the window.
+        window.setBackgroundDrawable(null)
     }
 
     private fun makeTvButton(label: String, hexBg: String, onClick: () -> Unit): Button {
@@ -388,17 +402,27 @@ class MainActivity : Activity() {
                 return true
             }
             KeyEvent.KEYCODE_BACK -> {
+                if (event != null && event.repeatCount > 0) return true
                 if (hudBar.visibility == View.VISIBLE) {
                     hudBar.visibility = View.GONE
+                    webView.requestFocus()
                     return true
                 }
-                val now = System.currentTimeMillis()
-                if (now - lastBackPressMs < 2000L) {
-                    finish()
-                    return true
+                // Give the dashboard first refusal for editing, dialogs and expanded tiles.
+                webView.evaluateJavascript(
+                    "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))"
+                ) { unhandled ->
+                    if (isFinishing || isDestroyed) return@evaluateJavascript
+                    val now = System.currentTimeMillis()
+                    if (unhandled == "false") {
+                        lastBackPressMs = 0L
+                    } else if (now - lastBackPressMs < 2000L) {
+                        finish()
+                    } else {
+                        lastBackPressMs = now
+                        toggleHud()
+                    }
                 }
-                lastBackPressMs = now
-                toggleHud()
                 return true
             }
         }

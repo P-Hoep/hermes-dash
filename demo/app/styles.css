@@ -737,6 +737,7 @@ body.mode-light .tile-loader {
   color: #0f172a;
 }
 .tile-loader-eyebrow {
+  font-size: 11px;
   font-size: clamp(9px, 5.5cqmin, 15px);
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -744,8 +745,10 @@ body.mode-light .tile-loader {
   opacity: 0.65;
 }
 .tile-loader-label {
-  font-size: clamp(13px, 9.5cqmin, 28px);
-  font-weight: 800;
+  font-size: 16px;
+  font-size: clamp(12px, min(9cqmin, 7.6cqw), 34px);
+  font-weight: 650;
+  text-wrap: balance;
   line-height: 1.15;
   letter-spacing: -0.02em;
   overflow: hidden;
@@ -1139,3 +1142,53 @@ body.mode-light .tile-loader-bar {
 @media (max-width: 820px) {
   .hd-tiles-layout { grid-template-columns: 1fr; }
 }
+
+.feed-stale {
+  position: absolute;
+  z-index: 20;
+  inset: auto 0 0;
+  padding: .4em .7em;
+  font-size: clamp(12px, 1.3vw, 22px);
+  background: #492d08;
+  color: #ffecb2;
+  pointer-events: none;
+}
+
+#settings-modal select:focus, #local-dim-range:focus {
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
+}
+#local-dim-range.adjusting {
+  outline-color: #fbbf24;
+  accent-color: #fbbf24;
+}
+#local-dim-range.adjusting + #dim-hint { color: #fbbf24; }
+
+/* Thinking editor */
+#tab-thinking .hd-tiles-layout {grid-template-columns: 1fr 1.15fr}
+#thinking-preview-pane {min-height:0;overflow:auto}
+#thinking-preview-pane > * {flex-shrink:0}
+#thinking-preview-stage {height:clamp(120px,23vh,280px);aspect-ratio:auto}
+#thinking-editor {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px}
+#thinking-editor label {display:grid;gap:4px;font-size:13px;color:#ced8e7}
+#thinking-editor select {width:100%;min-width:0;padding:6px 8px;background:#16253b;color:white;border:1px solid #52647b;font-size:15px}
+#thinking-editor .tune-swatches {align-self:end;white-space:nowrap}
+#thinking-editor input[type=color] {width:24%;height:34px;padding:1px;cursor:pointer;border:none;background:transparent}
+#thinking-editor button {min-height:34px}
+#thinking-editor #thinking-save {background:#0078d4;color:white}
+#thinking-editor :focus-visible {outline:3px solid white;outline-offset:2px}
+#thinking-list .hd-tile-row {flex-shrink:0}
+@media(max-width:760px){
+  #tab-thinking .hd-tiles-layout {display:flex;flex-direction:column}
+  #thinking-list {max-height:32vh;flex:none}
+  #thinking-preview-pane {overflow:visible}
+}
+
+#thinking-editor .tune-actions {grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#thinking-preview-slug:empty,#thinking-preview-desc:empty {display:none}
+#thinking-preview-pane {gap:7px}
+
+#thinking-preview-pane.preview-only #thinking-preview-stage {height:auto;aspect-ratio:16/9}
+#thinking-preview-pane.preview-only #thinking-editor {display:none}
+#thinking-list .hd-tile-info {min-width:0;overflow-wrap:anywhere}
+@media(max-width:460px){#thinking-list .hd-tile-row{flex-wrap:wrap}}

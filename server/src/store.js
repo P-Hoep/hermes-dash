@@ -1,3 +1,5 @@
+import { cleanOptions, options } from '../public/app/thinking.js';
+import { isDeepStrictEqual } from 'node:util';
 import crypto from 'node:crypto';
 import EventEmitter from 'node:events';
 import fs from 'node:fs';
@@ -84,11 +86,34 @@ function createAmbientScene(ambient = defaultAmbient()) {
   };
 }
 
+const MAX_TILE_COUNT = 24;
+
+function clampTileCount(v, fallback) {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(1, Math.min(MAX_TILE_COUNT, n));
+}
+
+function normalizeTileRange(minVal, maxVal, curMin = 6, curMax = 10) {
+  let lo = minVal !== undefined ? clampTileCount(minVal, curMin) : clampTileCount(curMin, 6);
+  let hi = maxVal !== undefined ? clampTileCount(maxVal, curMax) : clampTileCount(curMax, 10);
+  if (lo > hi) {
+    if (minVal !== undefined && maxVal === undefined) hi = lo;
+    else if (maxVal !== undefined && minVal === undefined) lo = hi;
+    else [lo, hi] = [hi, lo];
+  }
+  return { tileCountMin: lo, tileCountMax: hi };
+}
+
 function defaultSettings() {
   return {
     disabledArtifacts: [],
     directorPrompt: '',
     voiceProfile: 'default',
+    thinkingTile: 'live-cellular-automata',
+    thinkingOptions: {},
+    tileCountMin: 6,
+    tileCountMax: 10,
   };
 }
 
@@ -130,6 +155,7 @@ export class DisplayStore extends EventEmitter {
             settings: {
               ...defaultSettings(),
               ...(raw.settings || {}),
+              ...normalizeTileRange(raw.settings?.tileCountMin, raw.settings?.tileCountMax),
               disabledArtifacts: Array.isArray(raw.settings?.disabledArtifacts)
                 ? Array.from(new Set(raw.settings.disabledArtifacts.map(String)))
                 : [],
@@ -231,6 +257,7 @@ export class DisplayStore extends EventEmitter {
             }
             // Only overwrite if not present or previously seeded (never clobber agent-authored slugs)
             if (existing && !existing.seedHash && !existing.isSeeded) continue;
+            const prior = existing && this.getArtifact(slug);
             const saved = this.saveArtifact({
               slug,
               name: item.name,
@@ -252,6 +279,19 @@ export class DisplayStore extends EventEmitter {
               meta.isSeeded = true;
               meta.source = 'builtin';
               meta.seedHash = seedHash;
+            }
+            // Saved scenes embed code. Update only exact copies of the old
+            // built-in, preserving each slot's input data and any custom edits.
+            if (prior?.kind === 'html' && saved.kind === 'html') {
+              for (const scene of [this.state.scene, ...this.state.history]) {
+                for (const el of scene.elements || []) {
+                  if (el.props?.artifactSlug !== slug || el.type !== 'html') continue;
+                  if (['html', 'css', 'js'].every(k => el.content?.[k] === prior.code[k])) {
+                    el.content = { html: item.html, css: item.css, js: item.js };
+                    el.props.dataKeys = item.dataKeys || [];
+                  }
+                }
+              }
             }
             seeded += 1;
           }
@@ -392,6 +432,46 @@ export class DisplayStore extends EventEmitter {
     return this.state.revision;
   }
 
+  getThinkingTilePayload() {
+    const slug = String(this.state.settings?.thinkingTile || 'live-cellular-automata').trim() || 'live-cellular-automata';
+    const art = this.getArtifact(slug) || this.getArtifact('live-cellular-automata');
+    if (!art) return null;
+    const resolvedSlug = art.slug;
+    const presetData =
+      resolvedSlug === 'live-cellular-automata'
+        ? { rule: 'life', palette: 'cyan' }
+        : resolvedSlug === 'live-psychedelic-pixel'
+          ? { mode: 'plasma' }
+          : clone(art.defaultData || {});
+    let code = clone(art.code || {});
+    if (resolvedSlug === 'live-cellular-automata' && typeof code.html === 'string') {
+      code.html = '<div class="tile"><canvas class="ca-cv" id="cv"></canvas></div>';
+    }
+    return {
+      slug: resolvedSlug,
+      name: art.name || resolvedSlug,
+      code,
+      data: { ...presetData, tuning: cleanOptions(resolvedSlug, this.state.settings?.thinkingOptions?.[resolvedSlug]) },
+      version: art.version || 1,
+    };
+  }
+
+  showThinkingScene(expectedSceneId) {
+    if (expectedSceneId && this.state.scene.id !== expectedSceneId) throw new Error('Board replaced during planning');
+    const thinking = this.getThinkingTilePayload();
+    if (!thinking?.code) return null;
+    return this.setScene({
+      layout: 'dashboard', columns: 1, rows: 1, gap: 0, padding: 0,
+      transient: true, durationSeconds: 100,
+      elements: [{
+        id: 'slot_thinking_boot', type: 'html', animation: 'none',
+        content: thinking.code, layout: { colSpan: 1, rowSpan: 1 },
+        props: { slot: 'thinking_boot', artifactSlug: thinking.slug,
+          artifactVersion: thinking.version, instanceData: thinking.data, dataKeys: [] },
+      }],
+    });
+  }
+
   getPublicState() {
     return {
       revision: this.state.revision,
@@ -399,6 +479,7 @@ export class DisplayStore extends EventEmitter {
       connectedClients: this.connectedClients,
       theme: clone(this.state.theme),
       settings: clone(this.state.settings || defaultSettings()),
+      thinkingTile: this.getThinkingTilePayload(),
       ambient: clone(this.state.ambient),
       scene: clone(this.state.scene),
       notifications: clone(this.state.notifications),
@@ -414,20 +495,36 @@ export class DisplayStore extends EventEmitter {
 
   updateSettings(patch = {}) {
     const cur = this.state.settings || defaultSettings();
+    const range = (patch.tileCountMin !== undefined || patch.tileCountMax !== undefined)
+      ? normalizeTileRange(patch.tileCountMin, patch.tileCountMax, cur.tileCountMin ?? 6, cur.tileCountMax ?? 10)
+      : normalizeTileRange(undefined, undefined, cur.tileCountMin ?? 6, cur.tileCountMax ?? 10);
     const next = {
       ...cur,
+      ...range,
       ...(Array.isArray(patch.disabledArtifacts)
         ? { disabledArtifacts: Array.from(new Set(patch.disabledArtifacts.map((s) => String(s).trim()).filter(Boolean))) }
         : {}),
       ...(patch.directorPrompt !== undefined ? { directorPrompt: String(patch.directorPrompt || '').slice(0, 4000) } : {}),
       ...(patch.voiceProfile !== undefined ? { voiceProfile: String(patch.voiceProfile || 'default').trim().slice(0, 120) || 'default' } : {}),
+      ...(patch.thinkingTile !== undefined
+        ? { thinkingTile: String(patch.thinkingTile || 'live-cellular-automata').trim().slice(0, 120) || 'live-cellular-automata' }
+        : {}),
     };
+    if (patch.thinkingOptions && typeof patch.thinkingOptions === 'object') {
+      next.thinkingOptions = { ...cur.thinkingOptions };
+      for (const [slug, value] of Object.entries(patch.thinkingOptions)) {
+        if (!Object.hasOwn(options, slug)) continue;
+        if (value === null) delete next.thinkingOptions[slug];
+        else next.thinkingOptions[slug] = cleanOptions(slug, value);
+      }
+    }
     this.state.settings = next;
     this._bump();
     this.emit('broadcast', {
       type: 'settings:update',
       revision: this.state.revision,
       settings: clone(next),
+      thinkingTile: this.getThinkingTilePayload(),
     });
     return clone(next);
   }
@@ -513,7 +610,7 @@ export class DisplayStore extends EventEmitter {
       if (/^(auto-webshot|auto-firecrawl|auto-wiki|auto-news|auto-book|auto-word|auto-history|auto-quote|news-ticker|morning-daily|live-quote|live-fact)/.test(s)) return 'web-reading';
       if (/^(auto-llm|auto-jeopardy|auto-trivia|quiz-|flashcard-|word-of-the-day|live-poll|jeopardy-)/.test(s)) return 'ai-trivia-games';
       if (/^(auto-movie|auto-youtube|auto-pokemon|auto-meal|auto-cocktail)/.test(s)) return 'food-entertainment';
-      if (/^(auto-weather|auto-map|auto-transit|auto-sports|auto-crypto|auto-space|auto-sun-moon|auto-aurora|auto-earthquake|weather-|rain-next|sports-live|market-crypto)/.test(s)) return 'world-utility';
+      if (/^(auto-weather|auto-map|auto-transit|auto-sports|auto-stock|chart-|auto-crypto|auto-space|auto-sun-moon|auto-aurora|auto-earthquake|weather-|rain-next|sports-live|market-crypto)/.test(s)) return 'world-utility';
       return 'productivity-voice';
     };
 
@@ -545,6 +642,8 @@ export class DisplayStore extends EventEmitter {
     return {
       voiceProfile: settings.voiceProfile,
       directorPrompt: settings.directorPrompt,
+      tileCountMin: settings.tileCountMin ?? 6,
+      tileCountMax: settings.tileCountMax ?? 10,
       enabledCount: enabledTiles.length,
       disabledCount: all.length - enabledTiles.length,
       categoryNotes: Object.values(categories),
@@ -638,7 +737,7 @@ export class DisplayStore extends EventEmitter {
   }
 
   setScene(input, { pushHistory = true } = {}) {
-    if (pushHistory && this.state.scene) {
+    if (pushHistory && this.state.scene && !this.state.scene.transient) {
       this._pushHistory(this.state.scene);
     }
 
@@ -683,6 +782,7 @@ export class DisplayStore extends EventEmitter {
                 secondaryColor: this.state.ambient.secondaryColor || '#22d3ee',
               },
       elements,
+      transient: Boolean(input.transient),
       createdAt: nowIso(),
       updatedAt: nowIso(),
       expiresAt,
@@ -756,7 +856,7 @@ export class DisplayStore extends EventEmitter {
     return clone(el);
   }
 
-  updateElement(id, patch) {
+  updateElement(id, patch, live = false) {
     const idx = this.state.scene.elements.findIndex((e) => e.id === id);
     if (idx < 0) {
       throw new Error(`Element "${id}" not found in current scene.`);
@@ -797,16 +897,17 @@ export class DisplayStore extends EventEmitter {
       type: 'element:update',
       revision: this.state.revision,
       element: clone(updated),
+      ...(live ? { liveProps: patch.props } : {}),
     });
 
     return clone(updated);
   }
 
-  patchElementIfScene(sceneId, id, patch) {
+  patchElementIfScene(sceneId, id, patch, live = false) {
     if (!sceneId || this.state.scene?.id !== sceneId) return null;
     const idx = this.state.scene.elements.findIndex((e) => e.id === id);
     if (idx < 0) return null;
-    return this.updateElement(id, patch);
+    return this.updateElement(id, patch, live);
   }
 
   removeElement(id) {
@@ -946,36 +1047,41 @@ export class DisplayStore extends EventEmitter {
     return event;
   }
 
-  publishData({ key, value, entries, merge = false }) {
-    const changed = {};
-    if (entries && typeof entries === 'object') {
-      for (const [k, v] of Object.entries(entries)) {
-        if (merge && isPlainObject(this.state.data[k]) && isPlainObject(v)) {
-          this.state.data[k] = { ...this.state.data[k], ...clone(v) };
-        } else {
-          this.state.data[k] = clone(v);
-        }
-        changed[k] = clone(this.state.data[k]);
+  publishData({ key, value, entries, merge = false, polling = false }) {
+    const changed = Object.create(null);
+    const confirmed = Object.create(null);
+    const input = { ...entries };
+    if (typeof key === 'string' && key) input[key] = value;
+    for (const [k, v] of Object.entries(input)) {
+      if (k === '__proto__') continue;
+      const prev = this.state.data[k];
+      const next = merge && isPlainObject(prev) && isPlainObject(v) ? { ...prev, ...clone(v) } : clone(v);
+      if (isDeepStrictEqual(prev, next)) continue;
+      this.state.data[k] = next;
+      if (polling && k.startsWith('mcp_') && next?.updatedAt && prev &&
+          isDeepStrictEqual({ ...prev, updatedAt: next.updatedAt }, next)) {
+        confirmed[k] = next.updatedAt;
+      } else changed[k] = next;
+    }
+    const changedKeys = Object.keys(changed);
+    if (changedKeys.length || Object.keys(confirmed).length) {
+      this._bump();
+      this.emit('broadcast', { type: 'data:update', revision: this.state.revision, changed, confirmed });
+    }
+    return { changedKeys, totalKeys: Object.keys(this.state.data).length };
+  }
+
+  _refreshSceneArtifacts(scene) {
+    if (!scene || !Array.isArray(scene.elements)) return;
+    for (const el of scene.elements) {
+      const slug = el?.props?.artifactSlug;
+      if (!slug || el.type !== 'html') continue;
+      const art = this.getArtifact(slug);
+      if (art?.code) {
+        el.content = clone(art.code);
+        el.props.artifactVersion = art.version;
       }
     }
-    if (typeof key === 'string' && key.length > 0) {
-      if (merge && isPlainObject(this.state.data[key]) && isPlainObject(value)) {
-        this.state.data[key] = { ...this.state.data[key], ...clone(value) };
-      } else {
-        this.state.data[key] = clone(value);
-      }
-      changed[key] = clone(this.state.data[key]);
-    }
-
-    this._bump();
-    this.emit('broadcast', {
-      type: 'data:update',
-      revision: this.state.revision,
-      changed,
-      data: clone(this.state.data),
-    });
-
-    return { changedKeys: Object.keys(changed), totalKeys: Object.keys(this.state.data).length };
   }
 
   restoreScene(steps = 1) {
@@ -988,6 +1094,7 @@ export class DisplayStore extends EventEmitter {
     if (!target) {
       return this.clearDisplay({ keepExpression: false });
     }
+    this._refreshSceneArtifacts(target);
     return this.setScene(target, { pushHistory: false });
   }
 

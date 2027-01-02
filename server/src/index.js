@@ -1,3 +1,4 @@
+import { liveUpdates } from './live-updates.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -20,6 +21,7 @@ import { DisplayStore } from './store.js';
 import { getApiKeysStatus, setSavedApiKey } from './api-keys.js';
 import { createDisplayMcpServer } from './mcp.js';
 import { renderWebpageSnapshot } from './webpage.js';
+import { refreshQuotes } from './quotes.js';
 import { FeedManager } from './feeds.js';
 
 const app = express();
@@ -29,6 +31,7 @@ app.set('trust proxy', true);
 const store = new DisplayStore();
 const feedManager = new FeedManager(store);
 feedManager.startAll();
+setInterval(() => refreshQuotes(store).catch(() => console.warn('Failed to refresh stock quotes')), 15000).unref();
 
 // Global security headers
 app.use((req, res, next) => {
@@ -45,7 +48,8 @@ app.get('/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'hermes-display',
-    connectedClients: store.connectedClients || 0,
+    connectedClients: countViewers(),
+    openSockets: wss.clients.size,
   });
 });
 
@@ -141,7 +145,7 @@ app.use(
     etag: true,
     maxAge: 0,
     setHeaders: (res) => {
-      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Cache-Control', 'no-store, must-revalidate');
     },
   })
 );
@@ -204,12 +208,16 @@ app.put('/api/settings', requireViewerAuth, (req, res) => {
     ...(body.disabledArtifacts !== undefined ? { disabledArtifacts: body.disabledArtifacts } : {}),
     ...(body.directorPrompt !== undefined ? { directorPrompt: body.directorPrompt } : {}),
     ...(body.voiceProfile !== undefined ? { voiceProfile: body.voiceProfile } : {}),
+    thinkingOptions: body.thinkingOptions,
+    ...(body.thinkingTile !== undefined ? { thinkingTile: body.thinkingTile } : {}),
+    ...(body.tileCountMin !== undefined ? { tileCountMin: body.tileCountMin } : {}),
+    ...(body.tileCountMax !== undefined ? { tileCountMax: body.tileCountMax } : {}),
   });
   let theme = store.state.theme;
   if (body.theme && typeof body.theme === 'object') {
     theme = store.setTheme(body.theme);
   }
-  res.json({ ok: true, settings, theme });
+  res.json({ ok: true, settings, thinkingTile: store.getThinkingTilePayload(), theme });
 });
 
 app.post('/api/settings/tiles/:slug/toggle', requireViewerAuth, (req, res) => {
@@ -262,16 +270,15 @@ app.post('/api/ask-hermes', requireViewerAuth, async (req, res) => {
   if (!apiKey) {
     return res.status(503).json({ error: 'HERMES_API_KEY is not configured in server environment.' });
   }
+  const splash = store.showThinkingScene();
   const settings = store.getSettings();
   const profileNote = settings.voiceProfile ? `Active user profile: ${settings.voiceProfile}. ` : '';
   const promptAdjunct = settings.directorPrompt ? `Custom dashboard instruction: ${settings.directorPrompt}. ` : '';
   const silentPrompt =
-    `[SILENT TV DASHBOARD QUERY — ZERO AUDIO PLAYBACK]\n` +
+    `[APP DASHBOARD QUERY — SILENT, ZERO AUDIO]\n` +
     `${profileNote}${promptAdjunct}` +
-    `The user typed this query directly on the TV screen. DO NOT broadcast on Echo Dots, DO NOT call assist_satellite, DO NOT send iPhone notifications, and DO NOT play any audio.\n` +
-    `1. Call mcp__hermes_display__get_dashboard_briefing FIRST to see all currently ENABLED Windows Live Tiles and their category notes.\n` +
-    `2. Compose ONE mcp__hermes_display__set_panel call using our rich enabled \`slug\` Live Tiles (\`auto-*\` for photos/GIFs/videos/NASA/Firecrawl website summaries/Playwright webshots/weather/maps/movies/Wikipedia/AI prompts/Jeopardy, \`mcp-*\` for live Beszel/Docker/Router/Smart Plugs/Media feeds, \`live-*\` & \`custom-*\` tiles) — STRONGLY PREFER real \`slug\` Live Tiles over plain \`type: "card"\` text boxes! Only pass the single input key for \`auto-*\` tiles (the server auto-fetches asynchronously).\n` +
-    `3. Use a balanced hole-free grid (e.g. 3x2, 4x2, or 6x4 with padding: 0, gap: 8) and NEVER pass tileColor/flipBack/title on slug HTML tiles.\n\n` +
+    `The user submitted this query from the TV dashboard app input. DO NOT broadcast on Echo Dots, DO NOT call assist_satellite, DO NOT send notifications, and DO NOT play any audio.\n` +
+    `The shared TV board layout is designed automatically by JEV (hermes-display-director) and its tiles are populated from your answer by the display subagent. DO NOT call get_dashboard_briefing, set_panel, set_scene, or show_html to design a board yourself — unless the user is explicitly asking to clear the screen or change a theme/setting, just answer the user's request directly and accurately using your research, media, and home tools.\n\n` +
     `User query: ${query}`;
 
   const ctrl = new AbortController();
@@ -306,6 +313,7 @@ app.post('/api/ask-hermes', requireViewerAuth, async (req, res) => {
     return res.status(504).json({ error: err.message || 'Hermes request timed out' });
   } finally {
     clearTimeout(timer);
+    if (splash && store.state.scene.id === splash.id) store.restoreScene();
   }
 });
 
@@ -448,26 +456,34 @@ httpServer.on('upgrade', (req, socket, head) => {
   });
 });
 
-function broadcastJson(payload) {
-  const encoded = JSON.stringify(payload);
-  for (const client of wss.clients) {
-    if (client.readyState === 1) {
-      try {
-        client.send(encoded);
-      } catch {
-        // ignore broken pipe; heartbeat cleans up
-      }
-    }
-  }
-}
-
-store.on('broadcast', (event) => {
+const broadcastJson = liveUpdates(store, wss.clients);
+store.on('broadcast', event => {
   broadcastJson(event);
+  if (event.type === 'scene:set' && store.connectedClients) {
+    setImmediate(() => feedManager.resumeVisible());
+  }
 });
+
+// Transport pongs alone also arrive from background tabs and headless captures.
+function countViewers() {
+  let count = 0;
+  for (const client of wss.clients) {
+    if (client.readyState === 1 && client.visibleUntil > Date.now()) count++;
+  }
+  if (count && !store.connectedClients) {
+    setImmediate(() => {
+      feedManager.resumeVisible();
+      refreshQuotes(store).catch(() => {});
+    });
+  }
+  store.connectedClients = count;
+  return count;
+}
+setInterval(countViewers, 5000).unref();
 
 wss.on('connection', (ws) => {
   ws.isAlive = true;
-  store.connectedClients = wss.clients.size;
+  countViewers();
 
   ws.on('pong', () => {
     ws.isAlive = true;
@@ -484,7 +500,13 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     try {
       const msg = JSON.parse(raw.toString('utf8'));
-      if (msg && msg.type === 'ping') {
+      if (msg?.type === 'viewer') {
+        const resume = ws.deltas && ws.visibleUntil <= Date.now() && msg.visible === true;
+        ws.deltas = msg.deltas === true;
+        ws.visibleUntil = msg.visible === true ? Date.now() + 30000 : 0;
+        countViewers();
+        if (resume) ws.send(JSON.stringify({ type: 'state:full', state: { ...store.getPublicState(), serverBootId: SERVER_BOOT_ID } }));
+      } else if (msg && msg.type === 'ping') {
         ws.send(JSON.stringify({ type: 'pong', serverTime: new Date().toISOString() }));
       } else if (msg && msg.type === 'state:request') {
         ws.send(JSON.stringify({ type: 'state:full', state: store.getPublicState() }));
@@ -495,7 +517,7 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
-    store.connectedClients = wss.clients.size;
+    countViewers();
   });
 });
 
@@ -513,7 +535,7 @@ setInterval(() => {
       ws.terminate();
     }
   }
-  store.connectedClients = wss.clients.size;
+  countViewers();
 }, 25000).unref();
 
 httpServer.listen(config.port, config.host, () => {

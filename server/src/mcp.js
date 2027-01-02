@@ -1,9 +1,12 @@
+import { qrLink } from './qr.js';
+import { loadingCopy } from './loading-labels.js';
 import crypto from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { config } from './config.js';
 import { validateSafeRemoteUrl } from './security.js';
 import { probeEmbeddability, renderWebpageSnapshot } from './webpage.js';
+import { stockSymbol } from './quotes.js';
 import { geocodeAddress, getConfiguredMediaProviders, resolveSmartArtifactData, searchAndCacheMedia } from './resolvers.js';
 
 const ELEMENT_TYPES = [
@@ -1001,7 +1004,7 @@ export function createDisplayMcpServer(store, hooks = {}) {
           return {
             ...a,
             autoPolledByServer: true,
-            inputRule: 'SERVER AUTO-POLLS OLIVER MCP LIVE! Pass data: {} in set_panel!',
+            inputRule: 'Server polls automatically. Use {} for the default or preserve presetData.view and any required search arguments.',
           };
         }
         return a;
@@ -1015,7 +1018,7 @@ export function createDisplayMcpServer(store, hooks = {}) {
           .slice(0, 30)
           .map(([tag, count]) => `${tag} (${count})`),
         usageHint:
-          'IMPORTANT: For any `auto-*` tile, DO NOT curl APIs or call get_artifact — pass ONLY its single input key in set_panel and the server auto-fetches everything! For `mcp-*` tiles pass data: {}. For drawing custom one-off vector art/diagrams use `live-svg-canvas` ({ svg, title?, bg?, flipNotes? }) or `live-pixel-canvas` ({ pixels|frames, palette?, fps?, bg?, artTitle? }) for custom pixel art. Only call save_artifact when NO existing tile fits AND make the new tile generic & parameterized.',
+          'IMPORTANT: For any `auto-*` tile, DO NOT curl APIs or call get_artifact — pass ONLY its single input key in set_panel and the server auto-fetches everything! For `mcp-*` tiles preserve JEV presetData including view, or pass {} for the default. For drawing custom one-off vector art/diagrams use `live-svg-canvas` ({ svg, title?, bg?, flipNotes? }) or `live-pixel-canvas` ({ pixels|frames, palette?, fps?, bg?, artTitle? }) for custom pixel art. Only call save_artifact when NO existing tile fits AND make the new tile generic & parameterized.',
         artifacts: enriched,
       });
     }
@@ -1181,28 +1184,6 @@ export function createDisplayMcpServer(store, hooks = {}) {
     durationSeconds: z.number().positive().optional().describe('Optional auto-remove timer for temporary tiles'),
   });
 
-  function makeLoadingLabel(p, artifact) {
-    const d = p.data || {};
-    const raw =
-      d.title ||
-      (d.url ? String(d.url).replace(/^https?:\/\//i, '').split('/')[0] : '') ||
-      (d.site ? String(d.site).replace(/^https?:\/\//i, '').split('/')[0] : '') ||
-      (d.subreddit ? `r/${String(d.subreddit).replace(/^r\//i, '')}` : '') ||
-      d.name ||
-      d.query ||
-      d.topic ||
-      d.prompt ||
-      d.address ||
-      d.location ||
-      d.word ||
-      d.coin ||
-      d.team ||
-      p.title ||
-      artifact?.name ||
-      'Loading';
-    return String(raw).slice(0, 34);
-  }
-
   function mergeTileDefaults(artifact, resolvedData) {
     const out = { ...(resolvedData && typeof resolvedData === 'object' ? resolvedData : {}) };
     if (artifact?.defaultData && typeof artifact.defaultData === 'object') {
@@ -1232,7 +1213,7 @@ export function createDisplayMcpServer(store, hooks = {}) {
     'auto-webshot-tile': { anyOf: ['url', 'site', 'imageUrl'], requireHttpUrl: ['url', 'site'], example: '{ "url": "https://news.ycombinator.com" }' },
     'auto-firecrawl-tile': { anyOf: ['url', 'summary'], requireHttpUrl: ['url'], example: '{ "url": "https://lobste.rs" }' },
     'auto-llm-tile': { anyOf: ['prompt', 'query', 'text'], example: '{ "prompt": "One sharp programmer joke", "title": "DEV JOKE", "color": "blue" }' },
-    'auto-jeopardy-tile': { anyOf: ['topic', 'query', 'category', 'clues'], example: '{ "topic": "space", "count": 5 }' },
+
     'auto-imagine-tile': { anyOf: ['prompt', 'query', 'imageUrl'], example: '{ "prompt": "bioluminescent deep sea octopus" }' },
     'live-svg-canvas': { anyOf: ['svg', 'markup'], requireSvg: true, example: '{ "svg": "<svg viewBox=\\"0 0 200 120\\">...</svg>", "title": "Diagram" }' },
     'live-pixel-canvas': { anyOf: ['pixels', 'frames'], example: '{ "pixels": ["..RR..", ".RRRR.", "..RR.."], "bg": "#0b1020" }' },
@@ -1277,6 +1258,18 @@ export function createDisplayMcpServer(store, hooks = {}) {
     }
 
     const d = p.data && typeof p.data === 'object' ? p.data : {};
+    if (p.deferred) return;
+    if (p.slug === 'auto-qr-tile') qrLink(d);
+    if (p.slug === 'auto-stock-tile') stockSymbol(d);
+    if (['chart-line', 'chart-area', 'chart-bar', 'chart-donut'].includes(p.slug)) {
+      if (!Array.isArray(d.values) || d.values.length < 2 || d.values.length > 12 ||
+          !d.values.every(Number.isFinite) || !Array.isArray(d.labels) || d.labels.length !== d.values.length) {
+        throw new Error('Slot ' + p.slot + ' needs 2–12 numeric values and matching labels, e.g. {"title":"Visits","labels":["Mon","Tue"],"values":[12,18]}');
+      }
+      if (p.slug === 'chart-donut' && (d.values.some(v => v < 0) || !d.values.some(v => v > 0))) {
+        throw new Error('Donut shares must be nonnegative with at least one positive value.');
+      }
+    }
     const rule = REQUIRED_TILE_RULES[artifact.slug];
     if (!rule) return;
 
@@ -1320,7 +1313,7 @@ export function createDisplayMcpServer(store, hooks = {}) {
   }
 
   function detectTileLoadError(slug, resolvedData) {
-    if (!slug || !slug.startsWith('auto-')) return null;
+    if (!slug || !(slug.startsWith('auto-') || slug.startsWith('mcp-') || slug === 'jeopardy-trivia-grid')) return null;
     const d = resolvedData && typeof resolvedData === 'object' ? resolvedData : {};
     if (d.error) return String(d.error);
     if (slug === 'auto-photo-tile' && !d.imageUrl && !(Array.isArray(d.photos) && d.photos.length)) {
@@ -1370,6 +1363,7 @@ export function createDisplayMcpServer(store, hooks = {}) {
 
   const reportedAsyncErrors = new Set();
   function notifyHermesOfAsyncTileError(sceneId, slot, slug, inputData, errorMessage) {
+    if (!store.connectedClients) return;
     const dedupKey = `${sceneId}:${slot}`;
     if (reportedAsyncErrors.has(dedupKey)) return;
     reportedAsyncErrors.add(dedupKey);
@@ -1421,8 +1415,8 @@ export function createDisplayMcpServer(store, hooks = {}) {
 
     const spans = resolveTileSpans(p.size, p.colSpan, p.rowSpan, totalCols);
     const layoutObj = {
-      ...(spans.colSpan ? { colSpan: spans.colSpan } : {}),
-      ...(spans.rowSpan ? { rowSpan: spans.rowSpan } : {}),
+      colSpan: spans.colSpan || 1,
+      rowSpan: spans.rowSpan || 1,
     };
     const mergedStyle = {
       ...(p.style || {}),
@@ -1433,24 +1427,25 @@ export function createDisplayMcpServer(store, hooks = {}) {
     validatePanelInput(p, artifact);
 
     const elementId = `slot_${p.slot}`;
-    const isSmartAuto = Boolean(p.slug && p.slug.startsWith('auto-'));
     const isLiveMcpTile = Boolean(p.slug && p.slug.startsWith('mcp-'));
+    const hasCustomMcpView = Boolean(isLiveMcpTile && p.data && (p.data.view || p.data.query || p.data.container));
+    const isSmartAuto = Boolean(p.slug === 'jeopardy-trivia-grid' || (p.slug && p.slug.startsWith('auto-')) || hasCustomMcpView);
     const fastBudgetMs = Number.isFinite(opts.fastBudgetMs) ? opts.fastBudgetMs : 1500;
     // Strip any agent-typed `mcp_*` blobs on live server-polled `mcp-*` tiles so they NEVER clobber
     // real-time server-polled `state.data.mcp_*` feeds or freeze tiles on "Connecting..."!
     let sanitizedInputData = p.data && typeof p.data === 'object' ? { ...p.data } : {};
     if (isLiveMcpTile) {
       for (const k of Object.keys(sanitizedInputData)) {
-        if (k.startsWith('mcp_') || k === 'oliverMcp' || k === 'nowPlaying' || k === 'downloads') {
+        if (k.startsWith('mcp_') || k === 'mcpView' || k === 'oliverMcp' || k === 'nowPlaying' || k === 'downloads') {
           delete sanitizedInputData[k];
         }
       }
     }
     let resolvedData = sanitizedInputData;
-    let isLoading = false;
+    let isLoading = Boolean(p.deferred);
     let syncLoadError = null;
 
-    if (p.slug) {
+    if (p.slug && !p.deferred) {
       const HARD_TIMEOUT_MS = p.slug === 'auto-firecrawl-tile' ? 22000 : p.slug === 'auto-webshot-tile' ? 14000 : 10000;
       const boundedResolve = Promise.race([
         resolveSmartArtifactData(store, hooks.feedManager, p.slug, sanitizedInputData).catch((err) => ({
@@ -1483,6 +1478,7 @@ export function createDisplayMcpServer(store, hooks = {}) {
                   props: {
                     loading: false,
                     loadingLabel: undefined,
+                    loadingCategory: undefined,
                     loadError: loadErr || undefined,
                     instanceData: merged,
                   },
@@ -1498,6 +1494,7 @@ export function createDisplayMcpServer(store, hooks = {}) {
                   props: {
                     loading: false,
                     loadingLabel: undefined,
+                    loadingCategory: undefined,
                     loadError: msg,
                     instanceData: mergeTileDefaults(artifact, { ...(p.data || {}), error: msg }),
                   },
@@ -1532,10 +1529,12 @@ export function createDisplayMcpServer(store, hooks = {}) {
     const instanceData = artifact ? mergeTileDefaults(artifact, resolvedData) : resolvedData;
     const sharedProps = {
       slot: p.slot,
+      ...(p.slug ? { tileKey: crypto.createHash('sha256').update(JSON.stringify([p.slug, artifact.version, Object.entries(sanitizedInputData).sort()])).digest('hex') } : {}),
       ...(p.size ? { tileSize: p.size } : {}),
       ...(p.tileColor ? { tileColor: p.tileColor } : {}),
       ...(p.flipBack ? { flipBack: p.flipBack } : {}),
-      ...(isLoading ? { loading: true, loadingLabel: makeLoadingLabel(p, artifact) } : {}),
+      ...(syncLoadError ? { loadError: syncLoadError } : {}),
+      ...(isLoading ? { loading: true, ...loadingCopy(p) } : {}),
       ...(instanceData && Object.keys(instanceData).length ? { instanceData } : {}),
     };
 
@@ -1609,8 +1608,10 @@ export function createDisplayMcpServer(store, hooks = {}) {
 
   server.tool(
     'set_panel',
-    'Compose a dynamic Windows Live Tiles mosaic grid on the shared TV (0px sharp corners, 0px outer margins, 8px gutters)! Use balanced TV aspect ratios (`2x1` for 2 tiles, `2x2` for 3–4 tiles, `3x2` for 5–6 tiles, `4x2` for 7–8 tiles, `6x4` mosaic for 8–12 tiles — NEVER skinny 5x1 vertical strips!). Mix tile sizes (`tiny` 1x1, `small` 2x2, `wide` 4x2, `tall` 2x4, `large` 3x2, `hero` 3x4) and repeat ANY slug up to 24 times with distinct `slot` names and per-slot `data`. NEVER pass `flipBack` or `tileColor` on `slug` HTML Live Tiles (only on plain `card` tiles). CRITICAL FOR `auto-*` TILES: NEVER curl external APIs or call `get_artifact` — just pass ONLY the single search key (`auto-pokemon-tile`: `{ name: "umbreon" }`, `auto-crypto-tile`: `{ coin: "bitcoin" }`, `auto-photo-tile`/`auto-gif-tile`/`auto-video-tile`/`auto-movie-tile`/`auto-youtube-tile`/`auto-book-tile`/`auto-cocktail-tile`/`auto-meal-tile`: `{ query }`, `auto-reddit-tile`: `{ subreddit }`, `auto-webshot-tile`: `{ url }`, `auto-llm-tile`: `{ prompt, title?, color? }`, `auto-jeopardy-tile`: `{ topic, count? }`, `auto-weather-tile`: `{ location }`, `auto-map-tile`: `{ address }`, `auto-word-tile`: `{ word }`, `auto-sports-tile`: `{ team|league }`) and the server auto-fetches everything asynchronously with a Metro loading spinner! For `mcp-*` tiles pass `{}`. For on-the-fly custom SVG drawings use `live-svg-canvas` (`{ svg, title?, bg?, flipNotes? }`) and for custom pixel art/animations use `live-pixel-canvas` (`{ pixels|frames, palette?, fps?, bg?, artTitle? }`).',
+    'Compose a dynamic Windows Live Tiles mosaic grid on the shared TV (0px sharp corners, 0px outer margins, 8px gutters)! Use balanced TV aspect ratios (`2x1` for 2 tiles, `2x2` for 3–4 tiles, `3x2` for 5–6 tiles, `4x2` for 7–8 tiles, `6x4` mosaic for 8–24 tiles — NEVER skinny 5x1 vertical strips!). Mix tile sizes (`tiny` 1x1, `small` 2x2, `wide` 4x2, `tall` 2x4, `large` 3x2, `hero` 3x4) and repeat ANY slug up to 24 times with distinct `slot` names and per-slot `data`. NEVER pass `flipBack` or `tileColor` on `slug` HTML Live Tiles (only on plain `card` tiles). CRITICAL FOR `auto-*` TILES: NEVER curl external APIs or call `get_artifact` — just pass ONLY the single search key (`auto-pokemon-tile`: `{ name: "umbreon" }`, `auto-qr-tile`: `{ url: "https://example.org/" }`, `auto-stock-tile`: `{ symbol: "AAPL" }`, `auto-crypto-tile`: `{ coin: "bitcoin" }`, `auto-photo-tile`/`auto-gif-tile`/`auto-video-tile`/`auto-movie-tile`/`auto-youtube-tile`/`auto-book-tile`/`auto-cocktail-tile`/`auto-meal-tile`: `{ query }`, `auto-reddit-tile`: `{ subreddit }`, `auto-webshot-tile`: `{ url }`, `auto-llm-tile`: `{ prompt, title?, color? }`, `auto-jeopardy-tile`: `{ topic, count? }`, `auto-weather-tile`: `{ location }`, `auto-map-tile`: `{ address }`, `auto-word-tile`: `{ word }`, `auto-sports-tile`: `{ team|league }`) and the server auto-fetches everything asynchronously with a Metro loading spinner! For `mcp-*` tiles preserve JEV presetData including view. Use `{}` for the default. For on-the-fly custom SVG drawings use `live-svg-canvas` (`{ svg, title?, bg?, flipNotes? }`) and for custom pixel art/animations use `live-pixel-canvas` (`{ pixels|frames, palette?, fps?, bg?, artTitle? }`).',
     {
+      expectedSceneId: z.string().optional(),
+      transient: z.boolean().optional().describe('Mark this scene as transient so the next scene does not push it onto history'),
       title: z.string().optional(),
       columns: z.number().int().min(1).max(8).optional().describe('Grid columns (default 6 for authentic dynamic Windows Live Tiles mosaic)'),
       rows: z.number().int().min(1).max(6).optional().describe('Grid rows (default auto-computed from tile spans)'),
@@ -1618,10 +1619,18 @@ export function createDisplayMcpServer(store, hooks = {}) {
       padding: z.number().int().min(0).max(60).optional().describe('Outer margin in px (default 0 for true edge-to-edge Windows Live Tiles)'),
       theme: z.enum(['dark', 'midnight', 'light', 'neon', 'warm']).optional(),
       background: backgroundSchema,
-      panels: z.array(panelSlotSchema).min(1).max(24).describe('Array of Live Tiles to arrange dynamically (you may repeat any slug as many times as desired with distinct slot IDs and per-tile data!)'),
+      panels: z.array(panelSlotSchema.extend({ deferred: z.boolean().optional().describe("Reserve this slot until Hermes fills it with update_panel_slot") })).min(1).max(24).describe('Array of Live Tiles to arrange dynamically (you may repeat any slug as many times as desired with distinct slot IDs and per-tile data!)'),
       durationSeconds: z.number().positive().optional(),
     },
-    async ({ title, columns, rows, gap, padding = 0, theme, background, panels, durationSeconds }) => {
+    async ({ title, columns, rows, gap, padding = 0, theme, background, panels, durationSeconds, expectedSceneId, transient }) => {
+      // The reserved voice splash must use the same current settings as a typed query,
+      // even if the director fetched its snapshot before a settings change.
+      if (transient && panels.length === 1 && panels[0].slot === 'thinking_boot') {
+        const scene = store.showThinkingScene(expectedSceneId);
+        if (!scene) throw new Error('No thinking animation available');
+        return okJson({ok:true, sceneId:scene.id, columns:1, rows:1, slots:['thinking_boot'],
+          loadingSlots:[], slotErrors:[], gridAdjusted:false, revision:store.state.revision});
+      }
       // Pick sensible default columns if omitted so tiles never turn into skinny vertical strips
       let cols = columns;
       if (!cols) {
@@ -1644,7 +1653,7 @@ export function createDisplayMcpServer(store, hooks = {}) {
         panels.map((p) =>
           buildPanelElement(p, cols, {
             asyncSceneId: nextSceneId,
-            fastBudgetMs: 1500,
+            fastBudgetMs: expectedSceneId || panels.some(p => p.deferred) ? 0 : 1500,
             deferAsyncCallbacks: pendingPatches,
             slotErrors,
           })
@@ -1652,6 +1661,7 @@ export function createDisplayMcpServer(store, hooks = {}) {
       );
 
       // Enforce hole-free 2D grid arrangement (mathematically verify every grid cell is filled!)
+      if (expectedSceneId && store.state.scene.id !== expectedSceneId) throw new Error('Board replaced during planning');
       const packed = packHoleFreeGrid(rawElements, cols, rows);
       const scene = store.setScene({
         id: nextSceneId,
@@ -1663,9 +1673,22 @@ export function createDisplayMcpServer(store, hooks = {}) {
         padding: 0,
         theme: theme || (store.state.theme?.mode === 'light' ? 'light' : 'dark'),
         background,
+        transient: Boolean(transient),
         durationSeconds,
         elements: packed.elements,
       });
+      // Abandoned turns must not leave permanent loading bars. Only expire the
+      // original reservation, never its replacement or another board.
+      for (const panel of panels.filter(p => p.deferred)) {
+        const id = 'slot_' + panel.slot;
+        const reservation = store.state.scene.elements.find(el => el.id === id);
+        setTimeout(() => {
+          if (store.state.scene.id !== scene.id || !store.state.scene.elements.includes(reservation)) return;
+          store.patchElementIfScene(scene.id, id, {
+            props: { loading: false, loadError: 'Hermes did not fill this slot in time.' },
+          });
+        }, 120000).unref();
+      }
       // Wire async tile resolutions ONLY AFTER setScene commits nextSceneId so fast completions never drop!
       for (const wire of pendingPatches) wire();
       return okJson({
@@ -1690,9 +1713,46 @@ export function createDisplayMcpServer(store, hooks = {}) {
   server.tool(
     'update_panel_slot',
     'Swap, animate, or add ONE panel tile on the multi-artifact TV dashboard by `slot` name (e.g. "focus", "weather", "music", "home") WITHOUT wiping or reloading the other live panels! If the TV is currently in fullscreen or ambient mode, automatically promotes it into a clean multi-panel grid.',
-    panelSlotSchema.shape,
+    { ...panelSlotSchema.shape, expectedSceneId: z.string().optional().describe('Reject this update if the board has changed') },
     async (args) => {
       const cur = store.state.scene;
+      const slotId = `slot_${args.slot}`;
+      const slotExists = cur.elements.some((e) => e.id === slotId || e.id === args.slot);
+      // A stale tile agent must never append a new panel onto a full dashboard board.
+      // JEV boards fill all cols x rows cells; an omitted expectedSceneId should not
+      // mutate a newer board by adding an unknown slot (which also has no span geometry).
+      if (!slotExists && (cur.layout === 'dashboard' || cur.layout === 'grid')) {
+        const cols = Math.max(1, Number(cur.columns) || 6);
+        const rows = Math.max(1, Number(cur.rows) || 1);
+        const usedCells = (cur.elements || []).reduce((sum, e) => {
+          const cs = Math.min(cols, Math.max(1, Number(e.layout?.colSpan) || 1));
+          const rs = Math.max(1, Number(e.layout?.rowSpan) || 1);
+          return sum + cs * rs;
+        }, 0);
+        const spans = resolveTileSpans(args.size, args.colSpan, args.rowSpan, cols);
+        const newCells = (spans.colSpan || 1) * (spans.rowSpan || 1);
+        if (usedCells + newCells > cols * rows) {
+          throw new Error(
+            `Slot "${args.slot}" does not exist and the ${cols}x${rows} board is full (${usedCells}/${cols * rows} cells used). ` +
+            'Stop updating this board; call set_panel to create a new board.'
+          );
+        }
+      }
+      if (args.expectedSceneId) {
+        if (cur.id !== args.expectedSceneId) throw new Error('Board replaced. Stop updating this turn.');
+        const reserved = cur.elements.find(e => e.id === 'slot_' + args.slot);
+        if (!reserved) throw new Error('Unknown reserved slot');
+        // Preserve presentation constraints when Hermes completes a reserved slot.
+        const props = reserved.props;
+        if (props.loading && props.artifactSlug === args.slug) {
+          const preset = props.instanceData || {};
+          if (args.slug === 'auto-movie-tile' && preset.poster) args.data = { ...args.data, poster: true };
+          if (args.slug === 'auto-jeopardy-tile' && preset.waitForGuess) {
+            args.data = { ...args.data, waitForGuess: true, revealed: false, count: 1 };
+          }
+        }
+        Object.assign(args, { colSpan: reserved.layout.colSpan, rowSpan: reserved.layout.rowSpan });
+      }
       const targetSceneId =
         cur.layout !== 'dashboard' && cur.layout !== 'grid'
           ? `scene_${crypto.randomBytes(6).toString('hex')}`
@@ -1733,6 +1793,7 @@ export function createDisplayMcpServer(store, hooks = {}) {
         });
       }
 
+      if (args.expectedSceneId && store.state.scene.id !== args.expectedSceneId) throw new Error("Board replaced. Stop updating this turn.");
       const added = store.addElement(el);
       for (const wire of pendingPatches) wire();
       // Adjust grid dimensions cleanly if panel count grew beyond current grid capacity
@@ -2325,7 +2386,9 @@ function displayArtifactBySlug(
           dataKeys: artifact.dataKeys || [],
           artifactSlug: artifact.slug,
           instanceIndex: idx,
-          ...(perData ? { instanceData: perData } : {}),
+          ...(perData || ['auto-stock-tile', 'auto-qr-tile'].includes(artifact.slug) || data?.weatherKey || data?.newsKey ?
+            { instanceData: perData || data } : {}),
+          ...((perData || data)?.error ? { loadError: (perData || data).error } : {}),
         },
         layout: baseLayout,
         style: baseStyle,

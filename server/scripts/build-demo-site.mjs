@@ -14,16 +14,26 @@ const ROOT = path.resolve(__dirname, '../..');
 const PUBLIC_DIR = path.join(ROOT, 'server/public');
 const SEED_DIR = path.join(ROOT, 'server/seed-artifacts');
 const DEMO_DIR = path.join(ROOT, 'demo');
+const SCREENSHOT_DIR = path.join(ROOT, 'docs/screenshots');
+const DEMO_SHOT_DIR = path.join(DEMO_DIR, 'screenshots');
 
 // 1) Clean & copy real renderer assets into demo/
 fs.rmSync(DEMO_DIR, { recursive: true, force: true });
 fs.mkdirSync(path.join(DEMO_DIR, 'app'), { recursive: true });
+fs.mkdirSync(DEMO_SHOT_DIR, { recursive: true });
 
-for (const rel of ['favicon.svg', 'app/styles.css', 'app/renderer.js', 'app/controls.js']) {
+for (const rel of ['favicon.svg', 'app/styles.css', 'app/renderer.js', 'app/controls.js', 'app/life.js', 'app/thinking.js', 'app/thinking-native.js']) {
   const src = path.join(PUBLIC_DIR, rel);
   if (fs.existsSync(src)) {
     fs.copyFileSync(src, path.join(DEMO_DIR, rel));
   }
+}
+
+const screenshotFiles = fs.existsSync(SCREENSHOT_DIR)
+  ? fs.readdirSync(SCREENSHOT_DIR).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort()
+  : [];
+for (const file of screenshotFiles) {
+  fs.copyFileSync(path.join(SCREENSHOT_DIR, file), path.join(DEMO_SHOT_DIR, file));
 }
 
 // 2) Load all curated built-in Live Tiles from server/seed-artifacts/
@@ -422,6 +432,74 @@ const DEMO_SCENES = [
       { slot: 'hl', colSpan: 1, rowSpan: 1, slug: 'live-cellular-automata', data: { rule: 'highlife', palette: 'emerald' } },
     ],
   },
+  // 7) All 16 Thinking Animations (4x4)
+  {
+    id: 'demo_thinking_animations',
+    title: '16 Thinking Animations Gallery (4×4)',
+    palette: 'cyber',
+    layout: 'dashboard',
+    columns: 4,
+    rows: 4,
+    gap: 8,
+    padding: 0,
+    slots: [
+      { slot: 'life', colSpan: 1, rowSpan: 1, slug: 'live-cellular-automata', data: { rule: 'life', palette: 'cyan' } },
+      { slot: 'plasma', colSpan: 1, rowSpan: 1, slug: 'live-psychedelic-pixel', data: { mode: 'plasma' } },
+      { slot: 'night', colSpan: 1, rowSpan: 1, slug: 'thinking-night-drive', data: {} },
+      { slot: 'crane', colSpan: 1, rowSpan: 1, slug: 'thinking-crane-valley', data: {} },
+      { slot: 'moon', colSpan: 1, rowSpan: 1, slug: 'thinking-moon-jellies', data: {} },
+      { slot: 'horizon', colSpan: 1, rowSpan: 1, slug: 'thinking-event-horizon', data: {} },
+      { slot: 'prism', colSpan: 1, rowSpan: 1, slug: 'thinking-prism-knot', data: {} },
+      { slot: 'synapse', colSpan: 1, rowSpan: 1, slug: 'thinking-synapse', data: {} },
+      { slot: 'edge', colSpan: 1, rowSpan: 1, slug: 'thinking-edge-runner', data: {} },
+      { slot: 'tide', colSpan: 1, rowSpan: 1, slug: 'thinking-chromatic-tide', data: {} },
+      { slot: 'warp', colSpan: 1, rowSpan: 1, slug: 'thinking-warp-flight', data: {} },
+      { slot: 'trace', colSpan: 1, rowSpan: 1, slug: 'thinking-flat-trace', data: {} },
+      { slot: 'julia', colSpan: 1, rowSpan: 1, slug: 'thinking-pixel-julia', data: {} },
+      { slot: 'switch', colSpan: 1, rowSpan: 1, slug: 'thinking-switchboard', data: {} },
+      { slot: 'regatta', colSpan: 1, rowSpan: 1, slug: 'thinking-regatta', data: {} },
+      { slot: 'paper', colSpan: 1, rowSpan: 1, slug: 'thinking-paper-tunnel', data: {} },
+    ],
+  },
+  // 8) Glance Utilities & Charts (4x2)
+  {
+    id: 'demo_glance_charts',
+    title: 'Glance Utilities & Live Charts (4×2)',
+    palette: 'nordic',
+    layout: 'dashboard',
+    columns: 4,
+    rows: 2,
+    gap: 8,
+    padding: 0,
+    slots: [
+      { slot: 'analog', colSpan: 1, rowSpan: 1, slug: 'glance-analog', data: {} },
+      { slot: 'world', colSpan: 1, rowSpan: 1, slug: 'glance-world', data: { timezone: 'Europe/London', label: 'London' } },
+      { slot: 'calendar', colSpan: 1, rowSpan: 1, slug: 'glance-calendar', data: {} },
+      { slot: 'week', colSpan: 1, rowSpan: 1, slug: 'glance-week', data: {} },
+      { slot: 'line', colSpan: 1, rowSpan: 1, slug: 'chart-line', data: { title: 'Homelab CPU · 6h', labels: ['00', '04', '08', '12', '16', '20'], values: [18, 22, 19, 34, 41, 28], unit: '%' } },
+      { slot: 'bar', colSpan: 1, rowSpan: 1, slug: 'chart-bar', data: { title: 'Tiles by category', labels: ['Media', 'MCP', 'Data', 'Fun'], values: [18, 24, 12, 15] } },
+      { slot: 'donut', colSpan: 1, rowSpan: 1, slug: 'chart-donut', data: { title: 'Board mix', labels: ['Live MCP', 'Media', 'Reference', 'Utility'], values: [38, 27, 20, 15] } },
+      { slot: 'area', colSpan: 1, rowSpan: 1, slug: 'chart-area', data: { title: 'Requests / hour', labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], values: [12, 18, 14, 26, 31, 22, 17] } },
+    ],
+  },
+  // 9) Travel, Reference & Study (4x2)
+  {
+    id: 'demo_travel_reference',
+    title: 'Travel Itinerary, Recipe, Flashcards & Reference (4×2)',
+    palette: 'sunset',
+    layout: 'dashboard',
+    columns: 4,
+    rows: 2,
+    gap: 8,
+    padding: 0,
+    slots: [
+      { slot: 'answer', colSpan: 2, rowSpan: 2, slug: 'hermes-answer-tile', data: { title: 'Three Days in Tokyo', summary: 'A compact Tokyo plan balancing neighborhoods, food, transit and a day trip — with weather and a live map.', bullets: ['Day 1: Asakusa & Ueno', 'Day 2: Shibuya, Harajuku & Shinjuku', 'Day 3: Tsukiji, Ginza & Tokyo Bay', 'Use Suica/Pasmo for trains'], badge: 'ITINERARY', footer: 'Hermes', color: 'indigo' } },
+      { slot: 'recipe', colSpan: 1, rowSpan: 1, slug: 'recipe-step-chef', data: { recipe: { name: 'Miso Ramen', stepNumber: 2, totalSteps: 5, instruction: 'Simmer the broth with ginger, garlic, and miso, then add noodles and toppings.', ingredients: ['Miso paste', 'Ramen noodles', 'Soft-boiled egg', 'Scallions', 'Corn'] } } },
+      { slot: 'cards', colSpan: 1, rowSpan: 1, slug: 'flashcard-study-deck', data: { topic: 'Tokyo Phrases', cards: [{ front: 'こんにちは', back: 'Hello' }, { front: 'ありがとう', back: 'Thank you' }, { front: '駅はどこですか？', back: 'Where is the station?' }] } },
+      { slot: 'wiki', colSpan: 1, rowSpan: 1, slug: 'auto-wiki-card', data: { topic: 'Tokyo', title: 'Tokyo', subtitle: 'Capital of Japan', summary: 'Tokyo is Japan’s capital and largest city, blending historic districts, dense rail transit, and world-class food.' } },
+      { slot: 'word', colSpan: 1, rowSpan: 1, slug: 'auto-word-tile', data: { word: 'itinerary', phonetic: '/aɪˈtɪnəreri/', partOfSpeech: 'noun', definition: 'A planned route or journey; a detailed plan for a trip.' } },
+    ],
+  },
 ];
 
 // 3) Build demo-data.js + demo-shim.js (pure in-memory, non-persisting!)
@@ -469,7 +547,7 @@ const demoShim = `// Static Cloudflare Pages Demo Shim (strictly in-memory — s
   let revision = 1;
   let autoCycle = true;
   let theme = { palette: 'metro', mode: 'dark', colorFilter: 'none', customCss: '', tileRadius: 0, tileGap: 8, accentColor: null, liveFlip: true };
-  let settings = { disabledArtifacts: [], directorPrompt: 'Demo Mode: Try changing Color Profiles, Theme Palettes, Custom CSS, or clicking any tile to expand fullscreen!', voiceProfile: 'demo' };
+  let settings = { disabledArtifacts: [], directorPrompt: 'Demo Mode: Try changing Color Profiles, Theme Palettes, Custom CSS, or clicking any tile to expand fullscreen!', voiceProfile: 'demo', tileCountMin: 6, tileCountMax: 10 };
   const apiKeys = bundle.apiKeys.map((k) => ({ ...k }));
   const tiles = bundle.artifactList.map((t) => ({ ...t }));
   const sockets = new Set();
@@ -539,7 +617,7 @@ const demoShim = `// Static Cloudflare Pages Demo Shim (strictly in-memory — s
     if (st) st.textContent = 'Demo ' + (activeSceneIdx + 1) + '/' + bundle.scenes.length;
   }
 
-  // Auto-cycle quickly (every 9s) through all 6 diverse boards unless user is in a modal or expanded tile!
+  // Auto-cycle quickly through all diverse boards unless user is in a modal or expanded tile!
   setInterval(() => {
     if (!autoCycle) return;
     const anyModal = document.querySelector('.hd-modal:not(.hidden)');
@@ -590,8 +668,21 @@ const demoShim = `// Static Cloudflare Pages Demo Shim (strictly in-memory — s
     }
     if (p === '/api/settings' && method === 'PUT') {
       const body = JSON.parse(init.body || '{}');
+      if (body.thinkingTile) settings.thinkingTile = body.thinkingTile;
+      if (body.thinkingOptions) settings.thinkingOptions = { ...settings.thinkingOptions, ...body.thinkingOptions };
       if (body.voiceProfile !== undefined) settings.voiceProfile = String(body.voiceProfile);
       if (body.directorPrompt !== undefined) settings.directorPrompt = String(body.directorPrompt);
+      if (body.tileCountMin !== undefined || body.tileCountMax !== undefined) {
+        let lo = Math.max(1, Math.min(24, Number(body.tileCountMin ?? settings.tileCountMin ?? 6)));
+        let hi = Math.max(1, Math.min(24, Number(body.tileCountMax ?? settings.tileCountMax ?? 10)));
+        if (lo > hi) {
+          if (body.tileCountMin !== undefined && body.tileCountMax === undefined) hi = lo;
+          else if (body.tileCountMax !== undefined && body.tileCountMin === undefined) lo = hi;
+          else [lo, hi] = [hi, lo];
+        }
+        settings.tileCountMin = lo;
+        settings.tileCountMax = hi;
+      }
       if (body.theme && typeof body.theme === 'object') {
         theme = { ...theme, ...body.theme };
         revision++;
@@ -654,11 +745,22 @@ const demoShim = `// Static Cloudflare Pages Demo Shim (strictly in-memory — s
       infoBtn.title = 'About Hermes Display & GitHub Repo';
       infoBtn.textContent = 'ⓘ';
 
+      const galleryBtn = document.createElement('a');
+      galleryBtn.id = 'demo-gallery-btn';
+      galleryBtn.className = 'pill-btn';
+      galleryBtn.href = '/gallery.html';
+      galleryBtn.target = '_blank';
+      galleryBtn.rel = 'noopener';
+      galleryBtn.title = 'Tile Showcase & Screenshots';
+      galleryBtn.textContent = '▦';
+      galleryBtn.style.textDecoration = 'none';
+
       if (askBtn) {
         pill.insertBefore(nextBtn, askBtn);
         pill.insertBefore(infoBtn, askBtn);
+        pill.insertBefore(galleryBtn, askBtn);
       } else {
-        pill.append(nextBtn, infoBtn);
+        pill.append(nextBtn, infoBtn, galleryBtn);
       }
 
       const modal = document.createElement('div');
@@ -671,7 +773,7 @@ const demoShim = `// Static Cloudflare Pages Demo Shim (strictly in-memory — s
           <div class="hd-modal-hdr">
             <div>
               <h3>Hermes Display — Windows Live Tiles for AI Agents</h3>
-              <p class="hd-muted">Interactive static demo · cycles through 6 layouts every 9s (settings reset on reload)</p>
+              <p class="hd-muted">Interactive static demo · cycles through ${DEMO_SCENES.length} layouts every 9s (settings reset on reload)</p>
             </div>
             <button id="demo-info-close" class="hd-icon-btn" title="Close">✕</button>
           </div>
@@ -693,6 +795,7 @@ const demoShim = `// Static Cloudflare Pages Demo Shim (strictly in-memory — s
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;">
               <a class="hd-btn hd-btn-primary" style="text-decoration:none;" href="https://github.com/P-Hoep/hermes-dash" target="_blank" rel="noopener">GitHub Repository ↗</a>
+              <a class="hd-btn" style="text-decoration:none;" href="/gallery.html" target="_blank" rel="noopener">Tile Gallery &amp; Screenshots ↗</a>
               <a class="hd-btn" style="text-decoration:none;" href="/agents.html" target="_blank" rel="noopener">Agent Setup Guide (/agents.html) ↗</a>
               <a class="hd-btn" style="text-decoration:none;" href="/llms.txt" target="_blank" rel="noopener">Raw llms.txt ↗</a>
               <a class="hd-btn" style="text-decoration:none;" href="https://github.com/P-Hoep/hermes-dash/raw/main/android/dist/hermes-display.apk" target="_blank" rel="noopener">Android TV APK ⬇</a>
@@ -756,6 +859,7 @@ const agentsHtml = `<!doctype html>
       </div>
       <nav class="links">
         <a class="btn" href="/">← Interactive Demo</a>
+        <a class="btn alt" href="/gallery.html">Tile Gallery &amp; Screenshots</a>
         <a class="btn alt" href="/llms.txt">Raw /llms.txt</a>
         <a class="btn alt" href="https://github.com/P-Hoep/hermes-dash" target="_blank" rel="noopener">GitHub Repo ↗</a>
         <a class="btn alt" href="https://github.com/P-Hoep/hermes-dash/raw/main/android/dist/hermes-display.apk" target="_blank" rel="noopener">Android TV APK ⬇</a>
@@ -770,13 +874,139 @@ const agentsHtml = `<!doctype html>
 `;
 fs.writeFileSync(path.join(DEMO_DIR, 'agents.html'), agentsHtml, 'utf8');
 
+// 4b) Build searchable tile showcase & screenshot gallery page
+const SHOT_CAPTIONS = {
+  'thinking-animations-16.jpg': ['16 Thinking Animations', 'Conway, psychedelic pixels, paper tunnel, warp flight, pixel Julia, switchboard, and every other animated thinking scene.'],
+  'glance-charts.jpg': ['Glance Utilities & Charts', 'Analog/world clocks, calendar, week progress, plus line, bar, donut, and area charts.'],
+  'travel-reference.jpg': ['Itinerary, Recipe, Flashcards & Reference', 'Hermes answer, recipe steps, study deck, Wikipedia card, and dictionary word tiles.'],
+  'homelab-mcp.jpg': ['Live Homelab MCP Board', 'Beszel CPU/RAM, Home Assistant smart plugs, Docker fleet, router status, and Firecrawl summary.'],
+  'pixel-pets.jpg': ['Animated Pixel Pets & Games', 'Pixel aquarium, cat, dog, octopus, custom pixel canvas, poll, and trivia tiles.'],
+  'world-markets.jpg': ['World, Weather, Markets & Sports', 'Weather, crypto, NFL scoreboard, drive time, history, LLM response, and cellular automata.'],
+  'space-science.jpg': ['Space, Science & Jeopardy!', 'NASA APOD, Jeopardy clue tile, live SVG orbit diagram, aurora, sun/moon, word of the day, and pixel shaders.'],
+  'festive-shaders.jpg': ['Seasonal Pixel Holidays & Shaders', 'New Year, Halloween, Christmas pixel art, tunnel/lava shaders, and HighLife.'],
+  'pokemon-6x4-mosaic.png': ['Pokémon 6×4 Live Tiles Mosaic', 'Live TV capture composed by Hermes Agent.'],
+  'octopus-joke-6x4.png': ['Octopus, YouTube, Jeopardy! & Jokes', 'Live TV capture composed by Hermes Agent.'],
+  'new-years-6x4.png': ['New Year\'s Eve Cocktail, Recipe & Timers', 'Live TV capture composed by Hermes Agent.'],
+  'scifi-movies-3x2.png': ['Sci-Fi Movie Night', 'auto-movie-tile poster showcase.'],
+  'conway-life-svg.png': ['Conway\'s Game of Life + SVG Diagram', 'Cellular automata and on-the-fly SVG.'],
+  'pixel-canvas-showcase.png': ['Custom Pixel Art Canvas', 'live-pixel-canvas showcase.'],
+};
+const escAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const shotCards = screenshotFiles.map((file) => {
+  const meta = SHOT_CAPTIONS[file] || [file.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), ''];
+  return `<figure class="shot"><a href="/screenshots/${encodeURIComponent(file)}" target="_blank" rel="noopener"><img loading="lazy" src="/screenshots/${encodeURIComponent(file)}" alt="${escAttr(meta[0])}"></a><figcaption><strong>${escHtml(meta[0])}</strong><span>${escHtml(meta[1])}</span></figcaption></figure>`;
+}).join('\n');
+
+const catalogTiles = [...artifactList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+const catalogCards = catalogTiles.map((t) => {
+  const search = `${t.slug} ${t.name} ${t.description || ''} ${(t.tags || []).join(' ')}`.toLowerCase();
+  return `<article class="tile-card" data-search="${escAttr(search)}">
+    <div class="tile-top"><span class="tile-slug">${escHtml(t.slug)}</span><span class="tile-kind">${escHtml(t.kind || 'html')}</span></div>
+    <h3>${escHtml(t.name || t.slug)}</h3>
+    <p>${escHtml(t.description || '')}</p>
+    <div class="tile-tags">${(t.tags || []).slice(0, 8).map((tag) => `<span>${escHtml(tag)}</span>`).join('')}</div>
+  </article>`;
+}).join('\n');
+
+const galleryHtml = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hermes Display — Tile Showcase &amp; Screenshots</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif; background: #080b14; color: #f8fafc; line-height: 1.5; }
+    a { color: #7dd3fc; }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 20px 72px; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.14); }
+    .links { display: flex; flex-wrap: wrap; gap: 10px; }
+    a.btn { background: #0078d4; color: #fff; text-decoration: none; padding: 8px 14px; font-weight: 700; font-size: 13.5px; }
+    a.btn.alt { background: rgba(255,255,255,0.12); }
+    h1 { margin: 24px 0 6px; font-size: clamp(26px, 4vw, 40px); letter-spacing: -0.03em; }
+    h2 { margin: 40px 0 8px; font-size: 24px; }
+    .lead { color: #94a3b8; max-width: 860px; margin: 0 0 24px; font-size: 15.5px; }
+    .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .shot { margin: 0; background: #0f172a; border: 1px solid rgba(255,255,255,0.1); overflow: hidden; }
+    .shot img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #020617; }
+    .shot figcaption { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; }
+    .shot figcaption strong { font-size: 15px; }
+    .shot figcaption span { color: #94a3b8; font-size: 13px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 14px 0 18px; }
+    #tile-search { flex: 1; min-width: 240px; background: #0f172a; color: #f8fafc; border: 1px solid rgba(255,255,255,0.16); padding: 10px 12px; font-size: 14px; outline: none; }
+    #tile-search:focus { border-color: #38bdf8; }
+    #tile-count { color: #94a3b8; font-size: 13.5px; }
+    .catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+    .tile-card { background: #0f172a; border: 1px solid rgba(255,255,255,0.1); padding: 14px; display: flex; flex-direction: column; gap: 6px; min-height: 170px; }
+    .tile-card.hidden { display: none; }
+    .tile-top { display: flex; justify-content: space-between; gap: 8px; color: #64748b; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .tile-slug { color: #38bdf8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tile-card h3 { margin: 0; font-size: 15px; line-height: 1.3; }
+    .tile-card p { margin: 0; color: #94a3b8; font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    .tile-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 6px; }
+    .tile-tags span { background: rgba(56,189,248,0.12); color: #7dd3fc; padding: 2px 7px; font-size: 10.5px; border: 1px solid rgba(56,189,248,0.2); }
+    footer { margin-top: 40px; color: #64748b; font-size: 13px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 18px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="bar">
+      <div>
+        <div style="font-weight:800;font-size:17px;">HERMES DISPLAY</div>
+        <div style="color:#94a3b8;font-size:13px;">Windows Live Tiles for AI Agents · ${artifactList.length} tiles · ${DEMO_SCENES.length} auto-cycling demo boards</div>
+      </div>
+      <nav class="links">
+        <a class="btn" href="/">← Interactive Demo</a>
+        <a class="btn alt" href="/agents.html">Agent Setup</a>
+        <a class="btn alt" href="https://github.com/P-Hoep/hermes-dash" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="btn alt" href="https://github.com/P-Hoep/hermes-dash/raw/main/android/dist/hermes-display.apk" target="_blank" rel="noopener">Android TV APK ⬇</a>
+      </nav>
+    </header>
+    <h1>Tile Showcase &amp; Screenshots</h1>
+    <p class="lead">A visual tour of the edge-to-edge Windows Live Tiles wall: live homelab MCP monitors, 16 thinking animations, weather &amp; markets, pixel companions, charts, study tiles, reference cards, and agent-authored tiles. The interactive demo cycles through ${DEMO_SCENES.length} live layouts in the browser.</p>
+    <h2>Live Boards</h2>
+    <section class="shots">
+${shotCards}
+    </section>
+    <h2>Tile Catalog</h2>
+    <div class="toolbar">
+      <input id="tile-search" type="search" placeholder="Search ${artifactList.length} tiles by name, slug, tag, or description…" />
+      <span id="tile-count">${artifactList.length} tiles</span>
+    </div>
+    <section class="catalog" id="tile-catalog">
+${catalogCards}
+    </section>
+    <footer>Hermes Display · self-hosted MCP visual wall for TVs and browsers · <a href="https://github.com/P-Hoep/hermes-dash" target="_blank" rel="noopener">github.com/P-Hoep/hermes-dash</a></footer>
+  </main>
+  <script>
+    const input = document.getElementById('tile-search');
+    const count = document.getElementById('tile-count');
+    const cards = Array.from(document.querySelectorAll('.tile-card'));
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      let shown = 0;
+      for (const card of cards) {
+        const hit = !q || (card.dataset.search || '').includes(q);
+        card.classList.toggle('hidden', !hit);
+        if (hit) shown++;
+      }
+      count.textContent = shown + ' of ' + cards.length + ' tiles';
+    });
+  </script>
+</body>
+</html>
+`;
+fs.writeFileSync(path.join(DEMO_DIR, 'gallery.html'), galleryHtml, 'utf8');
+
 // 5) Patch demo/index.html to load demo-data.js + demo-shim.js BEFORE renderer.js
 let idxHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
 idxHtml = idxHtml
   .replace('<title>Hermes Display</title>', '<title>Hermes Display — Interactive Live Tiles Demo</title>')
   .replace(
     /<script type="module" src="\/app\/renderer\.js[^"]*"><\/script>/,
-    '<script src="/app/demo-data.js"></script>\n  <script src="/app/demo-shim.js"></script>\n  <script type="module" src="/app/renderer.js?v=18"></script>'
+    '<script src="/app/demo-data.js"></script>\n  <script src="/app/demo-shim.js"></script>\n  $&'
   );
 fs.writeFileSync(path.join(DEMO_DIR, 'index.html'), idxHtml, 'utf8');
 

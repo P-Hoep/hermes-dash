@@ -1,3 +1,4 @@
+import { options as thinkingOptions, palettes, speed } from './thinking.js';
 // Hermes Display — Interactive Controls:
 // 1) Local Per-Device Display Overrides (Day/Night, Dimmer, Grayscale/Inverted CSS filters)
 // 2) Global Settings Modal (Tiles Enable/Disable + Live Preview + Bot-Made Delete, Bot Prompt & Voice Profile)
@@ -66,6 +67,7 @@ export function applyLocalVisualFilters(prefs, globalTheme = null) {
 }
 
 export function initDisplayControls({
+  getThemeContext,
   getState,
   onLocalPrefsChanged,
   buildPreviewDoc,
@@ -111,7 +113,11 @@ export function initDisplayControls({
 
   function focusBottomRowTile() {
     const shells = getTileShells();
-    if (!shells.length) return;
+    if (!shells.length) {
+      document.activeElement?.blur();
+      clearPillFocus();
+      return;
+    }
     let bestIdx = shells.length - 1;
     let maxBottom = -1;
     shells.forEach((s, i) => {
@@ -127,7 +133,7 @@ export function initDisplayControls({
 
   // ---------- Tile Click-to-Expand Fullscreen + D-Pad Navigation ----------
   function getTileShells() {
-    return Array.from(sceneStage.querySelectorAll('.el-shell'));
+    return Array.from(sceneStage.querySelectorAll('.el-shell')).sort((a, b) => Number(a.style.order) - Number(b.style.order));
   }
 
   function clearFocusHighlight() {
@@ -262,14 +268,24 @@ export function initDisplayControls({
     settingsModal.classList.remove('hidden');
     switchSettingsTab(initialTab);
     syncLocalSettingsUi();
+    settingsModal.querySelector('.hd-tab.active')?.focus();
     await refreshGlobalSettings();
-    setTimeout(() => {
-      settingsModal.querySelector('.hd-tab.active')?.focus();
-    }, 40);
   }
 
+  const dimmer = document.getElementById('local-dim-range');
+  function setAdjusting(active) {
+    dimmer.classList.toggle('adjusting', active);
+    document.getElementById('dim-hint').textContent = active
+      ? '← → Adjust · Select or Back to finish' : 'Select to adjust';
+  }
+  dimmer.addEventListener('blur', () => setAdjusting(false));
+
   function closeSettingsModal() {
+    clearThinkingPreview();
+    setAdjusting(false);
     settingsModal.classList.add('hidden');
+    const settingsIndex = getPillButtons().indexOf(document.getElementById('settings-btn'));
+    if (settingsIndex >= 0) focusPillButton(settingsIndex);
   }
 
   function switchSettingsTab(tabName) {
@@ -279,6 +295,13 @@ export function initDisplayControls({
     settingsModal.querySelectorAll('.hd-tab-pane').forEach((pane) => {
       pane.classList.toggle('hidden', pane.id !== `tab-${tabName}`);
     });
+    if (tabName !== 'thinking') clearThinkingPreview();
+    if (tabName === 'thinking') {
+      const options = getThinkingOptions();
+      const activeSlug = cachedSettings.thinkingTile || 'live-cellular-automata';
+      const activeTile = options.find((t) => t.slug === activeSlug) || options[0];
+      if (activeTile) loadThinkingPreview(activeTile);
+    }
   }
 
   settingsModal.querySelectorAll('.hd-tab').forEach((btn) => {
@@ -301,39 +324,24 @@ export function initDisplayControls({
   document.getElementById('ask-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const inp = document.getElementById('ask-input');
-    const btn = document.getElementById('ask-submit');
     const st = document.getElementById('ask-status');
     const query = String(inp?.value || '').trim();
     if (!query) return;
-    btn.disabled = true;
-    inp.disabled = true;
-    st.className = 'hd-ask-status is-loading';
-    st.textContent = 'Asking Hermes silently and updating your TV tiles…';
+    inp.value = '';
+    if (st) {
+      st.className = 'hd-ask-status hidden';
+      st.textContent = '';
+    }
+    closeAskModal();
     try {
-      const r = await fetch('/api/ask-hermes', {
+      await fetch('/api/ask-hermes', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query }),
       });
-      const j = await r.json();
-      if (!r.ok || !j.ok) {
-        st.className = 'hd-ask-status is-error';
-        st.textContent = j.error || 'Request failed.';
-      } else {
-        st.className = 'hd-ask-status is-ok';
-        st.textContent = j.answer || 'Display updated silently!';
-        inp.value = '';
-        setTimeout(() => {
-          if (!askModal.classList.contains('hidden')) closeAskModal();
-        }, 2800);
-      }
-    } catch (err) {
-      st.className = 'hd-ask-status is-error';
-      st.textContent = err.message || 'Network error.';
-    } finally {
-      btn.disabled = false;
-      inp.disabled = false;
+    } catch {
+      // Ignore background fetch errors; the dashboard updates live over WebSocket.
     }
   });
 
@@ -348,23 +356,120 @@ export function initDisplayControls({
       cachedApiKeys = Array.isArray(data.apiKeys) ? data.apiKeys : [];
       const profInput = document.getElementById('voice-profile-input');
       const promptInput = document.getElementById('director-prompt-input');
+      const tileMinSel = document.getElementById('tile-count-min');
+      const tileMaxSel = document.getElementById('tile-count-max');
       const palSel = document.getElementById('global-palette-select');
       const modeSel = document.getElementById('global-mode-select');
       const filtSel = document.getElementById('global-filter-select');
       const globalCssInput = document.getElementById('global-custom-css-input');
       if (profInput) profInput.value = cachedSettings.voiceProfile || 'default';
       if (promptInput) promptInput.value = cachedSettings.directorPrompt || '';
+      const tMin = Math.max(1, Math.min(24, Number(cachedSettings.tileCountMin ?? 6)));
+      const tMax = Math.max(tMin, Math.min(24, Number(cachedSettings.tileCountMax ?? 10)));
+      if (tileMinSel) tileMinSel.value = String(tMin);
+      if (tileMaxSel) tileMaxSel.value = String(tMax);
+      highlightTileRangePresets(tMin, tMax);
       if (palSel && data.theme?.palette) palSel.value = data.theme.palette;
       if (modeSel && data.theme?.mode) modeSel.value = data.theme.mode;
       if (filtSel) filtSel.value = data.theme?.colorFilter || 'none';
       if (globalCssInput) globalCssInput.value = data.theme?.customCss || '';
       highlightProfileChips(cachedSettings.voiceProfile || 'default');
       renderTileList();
+      renderThinkingList();
       renderApiKeysList();
     } catch {
       // ignore
     }
   }
+
+  function highlightTileRangePresets(lo, hi) {
+    const target = `${lo},${hi}`;
+    document.querySelectorAll('#tile-range-presets .hd-chip').forEach((c) => {
+      c.classList.toggle('active', c.dataset.range === target);
+    });
+  }
+
+  function currentTileRange() {
+    const minEl = document.getElementById('tile-count-min');
+    const maxEl = document.getElementById('tile-count-max');
+    let lo = Math.max(1, Math.min(24, Number(minEl?.value) || 6));
+    let hi = Math.max(1, Math.min(24, Number(maxEl?.value) || 10));
+    if (lo > hi) hi = lo;
+    if (minEl) minEl.value = String(lo);
+    if (maxEl) maxEl.value = String(hi);
+    return { lo, hi };
+  }
+
+  let tileRangeSaveTimer = null;
+  let tileRangeSaveSeq = 0;
+  async function saveTileRangeNow() {
+    clearTimeout(tileRangeSaveTimer);
+    tileRangeSaveTimer = null;
+    const minEl = document.getElementById('tile-count-min');
+    const maxEl = document.getElementById('tile-count-max');
+    const { lo, hi } = currentTileRange();
+    highlightTileRangePresets(lo, hi);
+    const st = document.getElementById('tile-range-save-status');
+    const seq = ++tileRangeSaveSeq;
+    if (st) st.textContent = 'Saving…';
+    try {
+      const r = await fetch('/api/settings', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tileCountMin: lo, tileCountMax: hi }),
+      });
+      const j = await r.json();
+      if (seq !== tileRangeSaveSeq) return;
+      if (j.ok && j.settings) {
+        cachedSettings = j.settings;
+        const savedLo = Number(j.settings.tileCountMin ?? lo);
+        const savedHi = Number(j.settings.tileCountMax ?? hi);
+        if (minEl) minEl.value = String(savedLo);
+        if (maxEl) maxEl.value = String(savedHi);
+        highlightTileRangePresets(savedLo, savedHi);
+        if (st) {
+          st.textContent = `Auto-saved (${savedLo}–${savedHi} tiles)`;
+          setTimeout(() => {
+            if (st.textContent.startsWith('Auto-saved')) st.textContent = '';
+          }, 2500);
+        }
+      } else if (st) {
+        st.textContent = j.error || 'Save failed';
+      }
+    } catch {
+      if (seq === tileRangeSaveSeq && st) st.textContent = 'Save error';
+    }
+  }
+
+  function scheduleTileRangeSave(immediate = false) {
+    clearTimeout(tileRangeSaveTimer);
+    tileRangeSaveTimer = setTimeout(saveTileRangeNow, immediate ? 0 : 180);
+  }
+
+  document.querySelectorAll('#tile-range-presets .hd-chip').forEach((c) => {
+    c.addEventListener('click', () => {
+      const [lo, hi] = String(c.dataset.range || '6,10').split(',').map(Number);
+      const minEl = document.getElementById('tile-count-min');
+      const maxEl = document.getElementById('tile-count-max');
+      if (minEl) minEl.value = String(lo);
+      if (maxEl) maxEl.value = String(hi);
+      highlightTileRangePresets(lo, hi);
+      scheduleTileRangeSave(true);
+    });
+  });
+
+  document.getElementById('tile-count-min')?.addEventListener('change', () => {
+    const { lo, hi } = currentTileRange();
+    highlightTileRangePresets(lo, hi);
+    scheduleTileRangeSave();
+  });
+
+  document.getElementById('tile-count-max')?.addEventListener('change', () => {
+    const { lo, hi } = currentTileRange();
+    highlightTileRangePresets(lo, hi);
+    scheduleTileRangeSave();
+  });
 
   function highlightProfileChips(val) {
     const low = String(val || '').toLowerCase().trim();
@@ -390,6 +495,8 @@ export function initDisplayControls({
     st.textContent = 'Saving…';
     const voiceProfile = document.getElementById('voice-profile-input')?.value || 'default';
     const directorPrompt = document.getElementById('director-prompt-input')?.value || '';
+    const tileCountMin = Number(document.getElementById('tile-count-min')?.value || 6);
+    const tileCountMax = Number(document.getElementById('tile-count-max')?.value || 10);
     const palette = document.getElementById('global-palette-select')?.value;
     const mode = document.getElementById('global-mode-select')?.value;
     const colorFilter = document.getElementById('global-filter-select')?.value || 'none';
@@ -402,16 +509,247 @@ export function initDisplayControls({
         body: JSON.stringify({
           voiceProfile,
           directorPrompt,
+          tileCountMin,
+          tileCountMax,
           theme: { palette, mode, colorFilter, customCss },
         }),
       });
       const j = await r.json();
+      if (j.ok && j.settings) cachedSettings = j.settings;
       st.textContent = j.ok ? 'Saved globally!' : (j.error || 'Failed');
       setTimeout(() => { st.textContent = ''; }, 2500);
     } catch {
       st.textContent = 'Save error';
     }
   });
+
+  function getThinkingOptions() {
+    const list = cachedTiles.filter((t) => Array.isArray(t.tags) && t.tags.includes('thinking'));
+    return list.sort((a, b) => {
+      if (a.slug === 'live-cellular-automata') return -1;
+      if (b.slug === 'live-cellular-automata') return 1;
+      return a.name.localeCompare(b.name);
+    });
+  }
+
+  let previewId = 0;
+  function clearThinkingPreview(){
+    previewId++;
+    document.getElementById('thinking-preview-stage')?.replaceChildren();
+    document.getElementById('thinking-editor')?.replaceChildren();
+  }
+  function thinkingName(tile) {
+    if(tile.slug==='live-cellular-automata') return 'Conway’s Life';
+    if(tile.slug==='live-psychedelic-pixel') return 'Psychedelic';
+    return tile.name;
+  }
+  function editThinking(tile, frame, preset) {
+    const editor = document.getElementById('thinking-editor');
+    editor.replaceChildren();
+    if (!Object.prototype.hasOwnProperty.call(thinkingOptions, tile.slug)) return;
+    let draft = { ...preset.tuning };
+    const update = () => {
+      frame.contentWindow?.postMessage({type:'hermes:data', data:{...preset,tuning:draft,__theme:getThemeContext()}},'*');
+      save.textContent = 'Save & use';
+    };
+    const field = (key, label, choices, current) => {
+      const row=document.createElement('label');
+      row.textContent=label;
+      const select=document.createElement('select');
+      select.id='thinking-'+key;
+      for (const v of choices) {
+        const text = v === 'theme' ? 'Follow display' : v === 'original' ? 'Original colors' :
+          String(v).replace(/^./, x=>x.toUpperCase());
+        select.add(new Option(text,v));
+      }
+      select.value=current;
+      select.onchange=()=>{
+        draft[key]=typeof current==='number'?Number(select.value):select.value;
+        if(key==='scheme') {
+          if(draft.scheme==='custom' && !draft.colors) draft.colors=[...palettes.custom];
+          swatches();
+        }
+        update();
+      };
+      row.append(select);
+      editor.append(row);
+    };
+    const colors=document.createElement('div');
+    colors.className='tune-swatches';
+    function swatches(){
+      const scheme=draft.scheme||'theme';
+      colors.replaceChildren();
+      colors.hidden=scheme==='original';
+      if(colors.hidden)return;
+      const values=(scheme==='theme'?getThemeContext().animationColors:scheme==='custom'?draft.colors:palettes[scheme])||palettes.custom;
+      values.forEach((hex,i)=>{
+        const input=document.createElement('input');
+        input.type='color';
+        input.title=['Background','Primary','Secondary','Highlight'][i];
+        input.setAttribute('aria-label',input.title);
+        input.value=hex;
+        input.oninput=()=>{
+          draft.colors=Array.from(colors.children,el=>el.value);
+          draft.scheme='custom';
+          document.getElementById('thinking-scheme').value='custom';
+          update();
+        };
+        colors.append(input);
+      });
+    }
+    field('scheme','Colors',Object.keys(palettes),draft.scheme||'theme');
+    editor.append(colors);
+    swatches();
+    for(const [key,[label,min,max,step,initial]] of Object.entries({speed,...thinkingOptions[tile.slug]})){
+      const choices=typeof min==='string'?thinkingOptions[tile.slug][key].slice(1):
+        Array.from({length:1+Math.floor((max-min)/step)},(_,i)=>min+i*step);
+      field(key,label,choices,draft[key]??initial??min);
+    }
+    const save=document.createElement('button'), reset=document.createElement('button');
+    save.id='thinking-save';
+    save.className='hd-btn primary';
+    save.textContent='Save & use';
+    reset.className='hd-btn-sm';
+    reset.textContent='Reset preview';
+    reset.onclick=()=>{
+      editThinking(tile,frame,{...preset,tuning:{}});
+      frame.contentWindow.postMessage({type:'hermes:data',data:{...preset,tuning:{},__theme:getThemeContext()}},'*');
+      document.getElementById('thinking-save').focus();
+    };
+    save.onclick=async()=>{
+      const status=document.getElementById('thinking-save-status');
+      save.disabled=true;
+      try {
+        const r=await fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({thinkingTile:tile.slug,thinkingOptions:{[tile.slug]:draft}})});
+        if(!r.ok)throw Error();
+        cachedSettings=(await r.json()).settings;
+        status.textContent='Saved '+tile.name;
+        renderThinkingList();
+      } catch {status.textContent='Could not save. Try again.';}
+      finally {save.disabled=false;}
+    };
+    const actions=document.createElement('div');
+    actions.className='tune-actions';
+    actions.append(reset,save);
+    editor.append(actions);
+  }
+
+  async function loadThinkingPreview(tile, previewOnly = false) {
+    const request=++previewId;
+    document.getElementById('thinking-editor').replaceChildren();
+    const titleEl = document.getElementById('thinking-preview-title');
+    const slugEl = document.getElementById('thinking-preview-slug');
+    const stageEl = document.getElementById('thinking-preview-stage');
+    const descEl = document.getElementById('thinking-preview-desc');
+    if (!stageEl || !tile) return;
+    document.getElementById('thinking-preview-pane').classList.toggle('preview-only', previewOnly);
+    titleEl.textContent = thinkingName(tile);
+    slugEl.textContent = '';
+    descEl.textContent = tile.slug.startsWith('live-') ? '' : tile.description || '';
+    stageEl.innerHTML = '<div class="hd-muted" style="padding:20px;">Loading preview…</div>';
+    try {
+      const r = await fetch(`/api/artifacts/${encodeURIComponent(tile.slug)}/code`, { credentials: 'same-origin' });
+      if (!r.ok) throw new Error('Failed to load');
+      const { artifact } = await r.json();
+      if(request!==previewId)return;
+      stageEl.innerHTML = '';
+      const frame = document.createElement('iframe');
+      frame.className = 'hd-preview-frame';
+      frame.setAttribute('sandbox', 'allow-scripts');
+      const preset = tile.slug === 'live-cellular-automata'
+        ? { rule: 'life', palette: 'cyan' }
+        : tile.slug === 'live-psychedelic-pixel'
+          ? { mode: 'plasma' }
+          : (artifact.defaultData || {});
+      preset.tuning = cachedSettings.thinkingOptions?.[tile.slug] || {};
+      frame.srcdoc = buildPreviewDoc(artifact.code || {}, preset);
+      stageEl.appendChild(frame);
+      if (!previewOnly) editThinking(tile,frame,preset);
+      document.getElementById('thinking-preview-pane').scrollTop=0;
+    } catch {
+      if(request!==previewId)return;
+      stageEl.innerHTML = '<div class="hd-muted" style="padding:20px;">Preview unavailable.</div>';
+    }
+  }
+
+  function renderThinkingList() {
+    const listEl = document.getElementById('thinking-list');
+    if (!listEl) return;
+    const options = getThinkingOptions();
+    const activeSlug = cachedSettings.thinkingTile || 'live-cellular-automata';
+    listEl.innerHTML = '';
+    for (const tile of options) {
+      const isActive = tile.slug === activeSlug;
+      const row = document.createElement('div');
+      row.className = `hd-tile-row${isActive ? ' is-selected' : ''}`;
+      row.dataset.thinkingSlug = tile.slug;
+
+      const info = document.createElement('div');
+      info.className = 'hd-tile-info';
+      const titleLine = document.createElement('div');
+      titleLine.className = 'hd-tile-name';
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = thinkingName(tile);
+      titleLine.appendChild(nameSpan);
+      info.append(titleLine);
+
+      const acts = document.createElement('div');
+      acts.className = 'hd-tile-acts';
+
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'hd-btn-sm';
+      prevBtn.textContent = 'Preview';
+      prevBtn.setAttribute('aria-controls', 'thinking-preview-pane');
+      prevBtn.addEventListener('click', () => loadThinkingPreview(tile, true));
+
+      const tuneBtn = document.createElement('button');
+      tuneBtn.type = 'button';
+      tuneBtn.className = 'hd-btn-sm';
+      tuneBtn.textContent = 'Tune';
+      tuneBtn.addEventListener('click', () => loadThinkingPreview(tile));
+      acts.append(prevBtn, tuneBtn);
+
+      const selBtn = document.createElement('button');
+      selBtn.type = 'button';
+      selBtn.className = `hd-toggle ${isActive ? 'is-on' : ''}`;
+      selBtn.textContent = isActive ? 'ACTIVE' : 'USE';
+      selBtn.setAttribute('aria-pressed', String(isActive));
+      selBtn.addEventListener('click', async () => {
+        const st = document.getElementById('thinking-save-status');
+        if (st) st.textContent = 'Saving…';
+        try {
+          const r = await fetch('/api/settings', {
+            method: 'PUT',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ thinkingTile: tile.slug }),
+          });
+          const j = await r.json();
+          if (r.ok && j.ok) {
+            cachedSettings = j.settings || { ...cachedSettings, thinkingTile: tile.slug };
+            renderThinkingList();
+            if (st) {
+              st.textContent = `Thinking & loading tile set to ${tile.name}`;
+              setTimeout(() => { st.textContent = ''; }, 2500);
+            }
+          }
+        } catch {
+          if (st) st.textContent = 'Save error';
+        }
+      });
+      acts.appendChild(selBtn);
+
+      row.append(info, acts);
+      listEl.appendChild(row);
+    }
+    const thinkingPane = document.getElementById('tab-thinking');
+    if (!settingsModal.classList.contains('hidden') && thinkingPane && !thinkingPane.classList.contains('hidden')) {
+      const activeTile = options.find((t) => t.slug === activeSlug) || options[0];
+      if (activeTile) loadThinkingPreview(activeTile);
+    }
+  }
 
   function renderTileList() {
     const listEl = document.getElementById('tile-list');
@@ -645,7 +983,7 @@ export function initDisplayControls({
     const descEl = document.getElementById('preview-desc');
     if (!stageEl) return;
     titleEl.textContent = tile.name;
-    slugEl.textContent = tile.slug;
+    slugEl.textContent = '';
     descEl.textContent = tile.description || '';
     stageEl.innerHTML = '<div class="hd-muted" style="padding:20px;">Loading preview…</div>';
     try {
@@ -725,9 +1063,14 @@ export function initDisplayControls({
   // ---------- Global Keyboard & TV Remote D-Pad Controls ----------
   document.addEventListener('keydown', (e) => {
     const tag = (document.activeElement?.tagName || '').toLowerCase();
+    const activeControl = document.activeElement;
+    const settingsOpen = !settingsModal.classList.contains('hidden');
+    const onDimmer = settingsOpen && activeControl === dimmer;
+    const arrow = e.key.startsWith('Arrow');
     const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
 
-    if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') {
+    const back = ['Escape', 'GoBack', 'BrowserBack'].includes(e.key);
+    if (back) {
       if (!askModal.classList.contains('hidden')) {
         e.preventDefault();
         closeAskModal();
@@ -735,7 +1078,8 @@ export function initDisplayControls({
       }
       if (!settingsModal.classList.contains('hidden')) {
         e.preventDefault();
-        closeSettingsModal();
+        if (dimmer.classList.contains('adjusting')) setAdjusting(false);
+        else closeSettingsModal();
         return;
       }
       if (expandedElId) {
@@ -745,7 +1089,35 @@ export function initDisplayControls({
       }
     }
 
-    if (typing) return;
+    if (onDimmer) {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Select') {
+        e.preventDefault();
+        if (!e.repeat) setAdjusting(!dimmer.classList.contains('adjusting'));
+        return;
+      }
+      if (arrow) {
+        e.preventDefault();
+        const horizontal = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+        if (horizontal) {
+          if (dimmer.classList.contains('adjusting')) {
+            if (e.key === 'ArrowRight') dimmer.stepUp();
+            else dimmer.stepDown();
+            dimmer.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          return;
+        }
+        setAdjusting(false);
+      }
+    }
+    // A focused dropdown must still allow D-pad navigation. Select opens its native picker.
+    const leaveTextArea = tag === 'textarea' && !e.shiftKey && (
+      (e.key === 'ArrowUp' && activeControl.selectionStart === 0) ||
+      (e.key === 'ArrowDown' && activeControl.selectionEnd === activeControl.value.length)
+    );
+    const navigate = settingsOpen && arrow && (onDimmer || tag === 'select' || leaveTextArea ||
+      (tag === 'input' && ['ArrowUp', 'ArrowDown'].includes(e.key)));
+    if (navigate) e.preventDefault();
+    if (typing && !navigate) return;
 
     if (e.key === 'ContextMenu' || e.key === 'Menu' || (e.key.toLowerCase() === 's' && !isAnyModalOpen())) {
       e.preventDefault();
@@ -793,7 +1165,11 @@ export function initDisplayControls({
           if (dir === 'up' && dy >= -6) continue;
           const primary = dir === 'left' || dir === 'right' ? Math.abs(dx) : Math.abs(dy);
           const secondary = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
-          const score = primary + secondary * 2.2;
+          // Stay in the current row horizontally. Vertically, prefer the adjacent
+          // row even when its controls are much narrower than the current one.
+          const horizontal = dir === 'left' || dir === 'right';
+          if (horizontal && (r.bottom <= cur.top || r.top >= cur.bottom)) continue;
+          const score = horizontal ? primary : primary + secondary / (settingsModal.clientWidth + 1);
           if (score < bestScore) {
             bestScore = score;
             best = cand;
@@ -831,7 +1207,7 @@ export function initDisplayControls({
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         focusPillButton(pillFocusedIndex - 1);
-      } else if (e.key === 'ArrowUp' || e.key === 'Escape') {
+      } else if (e.key === 'ArrowUp' || back) {
         e.preventDefault();
         focusBottomRowTile();
       } else if (e.key === 'Enter' || e.key === ' ') {

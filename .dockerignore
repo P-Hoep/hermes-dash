@@ -1,0 +1,9 @@
+.git
+private
+.env
+**/node_modules
+**/__pycache__
+data
+server/data
+android
+demo

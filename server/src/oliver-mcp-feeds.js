@@ -72,6 +72,7 @@ export async function callOliverMcp(url, toolName, args = {}, authToken = config
   const dataLine = raw.split('\n').find((l) => l.startsWith('data:'));
   const envelope = JSON.parse(dataLine ? dataLine.slice(5).trim() : raw);
   if (envelope?.error) throw new Error(envelope.error.message || `MCP error calling ${toolName}`);
+  if (envelope?.result?.isError) throw new Error('MCP tool failed: ' + toolName);
   const text = envelope?.result?.content?.[0]?.text ?? '';
   try {
     return JSON.parse(text);
@@ -239,7 +240,11 @@ async function pollNavidrome() {
   }));
 
   // Bridge active Music Assistant OpenSubsonic playback if Navidrome's direct now_playing is empty
-  const maBridge = !np && lastMusicAssistantNowPlaying?.isPlaying ? lastMusicAssistantNowPlaying : null;
+  if (!np && process.env.MA_MCP_TOKEN && !(Date.now() - Date.parse(lastMusicAssistantNowPlaying?.updatedAt) < 12000)) {
+    await pollMusicAssistant().catch(() => {});
+  }
+  const maBridge = !np && lastMusicAssistantNowPlaying?.isPlaying &&
+    Date.now() - Date.parse(lastMusicAssistantNowPlaying.updatedAt) < 30000 ? lastMusicAssistantNowPlaying : null;
   const title = np?.title || np?.name || maBridge?.title || '';
   const artist = np?.artist || maBridge?.artist || '';
   const album = np?.album || maBridge?.album || '';
@@ -316,7 +321,18 @@ async function pollRouter() {
     .filter((l) => /^\d+\s+[0-9a-f:]{17}\s+\d+\.\d+\.\d+\.\d+/i.test(l));
   const devices = deviceLines.map((l) => {
     const parts = l.split(/\s+/);
-    return { ip: parts[2] || '', name: parts[3] && parts[3] !== '*' ? parts[3] : parts[2] || 'Device' };
+    const ip = parts[2] || '';
+    const rawName = parts[3] && parts[3] !== '*' ? parts[3] : '';
+    return { ip, name: rawName || ip || 'Device', named: Boolean(rawName) };
+  });
+  devices.sort((a, b) => {
+    if (a.named !== b.named) return a.named ? -1 : 1;
+    const pa = a.ip.split('.').map(Number);
+    const pb = b.ip.split('.').map(Number);
+    for (let i = 0; i < 4; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    }
+    return a.name.localeCompare(b.name);
   });
 
   const vpnRunning = /openvpn\/vpnserver/i.test(vpnStr);
@@ -328,7 +344,7 @@ async function pollRouter() {
     firmware: fwMatch ? `${fwMatch[1].trim()} (${fwMatch[2].trim()})` : '',
     clients: devices.length,
     vpnStatus: vpnRunning ? 'Server Up' : 'Idle',
-    devices: devices.slice(0, 6),
+    devices: devices.slice(0, 64).map(({ ip, name }) => ({ ip, name })),
     updatedAt: new Date().toISOString(),
   };
   return { mcp_router: payload, router: payload };
@@ -436,7 +452,12 @@ async function pollHomeAssistant() {
   };
 }
 
-async function pollMusicAssistant() {
+let musicPoll;
+function pollMusicAssistant() {
+  return musicPoll ||= readMusicAssistant().finally(() => { musicPoll = null; });
+}
+
+async function readMusicAssistant() {
   const token = process.env.MA_MCP_TOKEN;
   if (!token) throw new Error('MA_MCP_TOKEN not configured');
   const res = await callOliverMcp(OLIVER_MCP_ENDPOINTS.music_assistant, 'get_players', {}, token);

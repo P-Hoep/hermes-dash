@@ -27,6 +27,7 @@
       </div>
       <nav class="links">
         <a class="btn" href="/">← Interactive Demo</a>
+        <a class="btn alt" href="/gallery.html">Tile Gallery &amp; Screenshots</a>
         <a class="btn alt" href="/llms.txt">Raw /llms.txt</a>
         <a class="btn alt" href="https://github.com/P-Hoep/hermes-dash" target="_blank" rel="noopener">GitHub Repo ↗</a>
         <a class="btn alt" href="https://github.com/P-Hoep/hermes-dash/raw/main/android/dist/hermes-display.apk" target="_blank" rel="noopener">Android TV APK ⬇</a>
@@ -46,9 +47,11 @@ Key capabilities:
 - **Dynamic Live Tiles Mosaic**: Razor-sharp `0px` corners, `0px` outer margins, `8px` gutters, mathematically verified hole-free `6×4` / `4×2` / `3×2` grids, 3D flip/peek animations, flat Metro loading indicators, zero-idle static background, and automatic vertical + horizontal overflow scrolling.
 - **Zero-Effort `auto-*` Live Tiles**: Agents pass a single input key (e.g. `{ query }`, `{ url }`, `{ topic }`, `{ location }`, `{ name }`, `{ mode }`) and the server asynchronously fetches and caches clean edge-to-edge photos, GIFs, HD videos, TMDB movies/actors, YouTube videos, NASA APOD/Mars/NEO imagery, Playwright website screenshots, Firecrawl page summaries, Open-Meteo weather, OpenStreetMap routes, sports scores, crypto prices, dictionary words, books, Wikipedia, subreddits, cocktails, meals, Pokémon, NOAA aurora, USGS earthquakes, and pure-text Jeopardy! clues.
 - **Built-in Live Clocks, Simulations, Pixel Art &amp; Companions**: `live-digital-clock`, `live-cellular-automata` (Conway's Game of Life, Brian's Brain, HighLife, Rule 30, Rule 110), `live-pixel-pet-world` (animated pixel aquarium, cat, dog, bird, octopus), `live-psychedelic-pixel` (plasma, tunnel, kaleidoscope, lava), `live-holiday-pixel` (date-aware seasonal pixel art), `live-jumpscare-tile` (silent visual prank), `live-svg-canvas` (arbitrary sanitized inline SVG drawing), and `live-pixel-canvas` (custom single-frame &amp; multi-frame animated pixel art).
-- **Zero-Waste Display Director + Optional JEV 2-Stage Router**:
-  - Automatically checks `/health` for active WebSocket viewers (`connectedClients &gt; 0`) before spending any tokens, and never wastes tokens taking screenshots on routine updates.
-  - Optional `jev_router.py` automatically detects an `opencode-jev` MCP entry in `config.yaml` (or `JEV_GATEWAY_URL` + `JEV_API_TOKEN`) to score all enabled tiles in ~300ms, drill down into live MCP sub-options &amp; tile counts in ~250ms, and pre-pack a 10-tile `6×4` mosaic for Hermes to fill in one shot. Automatically falls back to standard `get_dashboard_briefing()` if JEV is absent or `HERMES_DISPLAY_USE_JEV=0`.
+- **Display Director and optional three-stage JEV routing**
+  - With a display connected, the director starts ranking tiles from the incoming request while Hermes prepares the reply. JEV shortlists up to ten artifacts, ranks the available read-only MCP views, then compares the finalists for a 6×4 board.
+  - Live feeds start immediately. Tiles that need the answer reserve a loading slot. Hermes fills those slots using `update_panel_slot` and the board’s `expectedSceneId`. Matching tiles keep their iframe when the layout changes.
+  - The eight `glance-*` tiles cover analog and world clocks, a rolling calendar, week progress, daylight, precipitation, wind and temperature trend. The forecast tiles share Open-Meteo data. Set `HERMES_DISPLAY_LOCATION` and `HERMES_DISPLAY_SECOND_ZONE` in the Hermes environment to change the Minneapolis and Europe/London defaults.
+  - MCP views refresh every 15–60 seconds while displayed. An idle player or empty queue keeps polling. If a refresh fails, the display flags the last confirmed reading and retries.
 - **Self-Healing Tile Validation &amp; Error Recovery**: Invalid/missing tile fields throw explicit actionable exceptions with closest slug suggestions and example payloads; query load errors return `slotErrors` immediately (and trigger a 1-shot silent recovery callback for slower async tiles).
 - **Custom Bot-Authored Tiles**: Agents can author, save, visually inspect via Playwright (`capture_display_screenshot`), and reuse custom parameterized HTML/CSS/JS tiles (`save_artifact`, tagged `BOT-MADE` in Settings and deletable from the UI).
 - **API-Key Gating**: Any tile requiring an external API key (`GIPHY_API_KEY`, `PIXABAY_API_KEY`, `TMDB_API_KEY`, `YOUTUBE_API_KEY`, `GEMINI_API_KEY`, `NASA_API_KEY`, `OPENCODE_GO_API_KEY`, `FIRECRAWL_MCP_TOKEN`) is **automatically disabled** until configured via environment variables or the **Settings -&gt; API Keys** tab.
@@ -175,7 +178,7 @@ Or in standard `mcpServers` JSON format (Claude Code / Codex / OpenCode):
 
 ### 3B. Install the Automatic Display Director Plugin (Hermes Agent)
 
-This repository includes a ready-to-install Hermes plugin (`hermes-plugin/hermes-display-director/`) that automatically spawns an ephemeral silent background thread after every voice/chat turn (only when `connectedClients &gt; 0` and unless the main turn already updated the display) to compose a Live Tiles wall with zero voice latency.
+Install the plugin in each profile that should drive a display. Deploy the matching display server first so it understands reserved slots and scene checks.
 
 1. Locate your Hermes data directory (`HERMES_HOME`, typically `~/.hermes` on bare metal or `/opt/data` inside Docker; also repeat for any voice profile such as `$HERMES_HOME/profiles/voice/`).
 
@@ -201,9 +204,9 @@ mkdir -p "$HERMES_HOME/skills/hermes-display"
 cp hermes-plugin/skills/voice-home-control-display-section.md "$HERMES_HOME/skills/hermes-display/SKILL.md"
 ```
 
-5. Restart your Hermes gateway so the plugin registers its `post_tool_call` and `post_llm_call` hooks.
+5. Restart the gateway that hosts the profile to register `pre_llm_call`, `post_tool_call` and `post_llm_call`.
 
-&gt; **Optional JEV 2-Stage Router**: If `opencode-jev` is also configured in `mcp_servers` inside `config.yaml` (or `JEV_GATEWAY_URL` + `JEV_API_TOKEN` are set in env), `hermes-display-director` automatically uses `jev-1.16` to score all enabled tiles + live MCP sub-options in ~500ms and pre-pack a 10-tile `6×4` mosaic. If JEV is not installed — or if you set `HERMES_DISPLAY_USE_JEV=0` — the plugin seamlessly falls back to standard `get_dashboard_briefing()`.
+&gt; Configure `opencode-jev` under `mcp_servers` or set `JEV_GATEWAY_URL` and `JEV_API_TOKEN`. To route only after a reply, set `HERMES_DISPLAY_PREVIEW=0`. To skip JEV entirely, set `HERMES_DISPLAY_USE_JEV=0`. Restart the gateway after changing its environment. Without a reachable JEV gateway the director falls back to the standard dashboard briefing.
 
 ### Core MCP Tools Your Agent Uses
 1. `get_dashboard_briefing()` — Returns all currently enabled tiles (excluding disabled or missing-API-key tiles), structured category notes &amp; keywords, the user's custom dashboard prompt adjunct, and active user profile.

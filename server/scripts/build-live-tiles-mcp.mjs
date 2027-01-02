@@ -2,7 +2,69 @@
 // Dropping ANY of these into set_panel/show_artifact automatically starts a live server-side
 // MCP poller against Oliver's running MCP servers and streams updates in real time!
 
-export function buildOliverMcpTiles(tileArtifact) {
+const MCP_VIEW_OVERLAY_CSS = `
+.mcpv-overlay{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;justify-content:space-between;padding:clamp(8px,5.5vmin,26px);gap:clamp(4px,2vmin,10px);box-sizing:border-box;background:inherit}
+.mcpv-overlay.active{display:flex}
+.mcpv-ok{color:#86efac;font-weight:800}.mcpv-warn{color:#fde047;font-weight:800}
+`;
+
+const MCP_VIEW_OVERLAY_JS = `
+(function(){
+  let ov = null;
+  function paintMcpView(raw) {
+    const v = raw && raw.mcpView;
+    const tile = document.querySelector('.tile');
+    if (!tile) return;
+    if (!v || !v.viewTitle) {
+      if (ov) ov.classList.remove('active');
+      return;
+    }
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.className = 'mcpv-overlay';
+      ov.innerHTML = '<div class="top"><span class="eyebrow" id="mcpv_t"></span><span class="eyebrow" id="mcpv_b"></span></div>' +
+        '<div class="mid"><div class="hero" id="mcpv_h" style="display:none"></div><div class="sub" id="mcpv_s" style="display:none"></div><div class="rows" id="mcpv_r"></div></div>' +
+        '<div class="foot"><span id="mcpv_f"></span><span id="mcpv_u"></span></div>';
+      const face = document.querySelector('.face');
+      if (face) ov.style.background = getComputedStyle(face).background;
+      tile.appendChild(ov);
+    }
+    ov.classList.add('active');
+    const st = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val || ''; };
+    st('mcpv_t', v.viewTitle);
+    st('mcpv_b', v.badge);
+    const hEl = document.getElementById('mcpv_h');
+    if (hEl) { hEl.textContent = v.hero || ''; hEl.style.display = v.hero ? 'block' : 'none'; }
+    const sEl = document.getElementById('mcpv_s');
+    if (sEl) { sEl.textContent = v.subtitle || ''; sEl.style.display = v.subtitle ? 'block' : 'none'; }
+    const rEl = document.getElementById('mcpv_r');
+    if (rEl) {
+      rEl.innerHTML = '';
+      (Array.isArray(v.rows) ? v.rows : []).forEach(it => {
+        const row = document.createElement('div'); row.className = 'row';
+        const a = document.createElement('span'); a.textContent = String(it.left || '');
+        const b = document.createElement('span'); b.textContent = String(it.right || '');
+        if (it.tone === 'ok') b.className = 'mcpv-ok';
+        else if (it.tone === 'warn') b.className = 'mcpv-warn';
+        row.append(a, b); rEl.appendChild(row);
+      });
+    }
+    st('mcpv_f', v.footer);
+    st('mcpv_u', v.updatedAt ? new Date(v.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
+  }
+  paintMcpView(window.HERMES_DATA || {});
+  window.addEventListener('hermes:data', e => paintMcpView(e.detail || {}));
+})();
+`;
+
+export function buildOliverMcpTiles(baseTileArtifact) {
+  const tileArtifact = (spec) =>
+    baseTileArtifact({
+      ...spec,
+      dataKeys: Array.from(new Set([...(spec.dataKeys || []), 'view', 'query'])),
+      extraCss: (spec.extraCss || '') + MCP_VIEW_OVERLAY_CSS,
+      js: (spec.js || '') + '\n' + MCP_VIEW_OVERLAY_JS,
+    });
   return [
     tileArtifact({
       slug: 'mcp-qbittorrent-live',
@@ -299,7 +361,7 @@ setInterval(() => { if (hasBack) document.getElementById('flip').classList.toggl
           <div class="foot"><span id="up"></span><span id="ram"></span></div>
         </div>
         <div class="face back">
-          <div class="top"><span class="eyebrow">LAN DEVICES</span></div>
+          <div class="top"><span class="eyebrow">LAN DEVICES</span><span class="eyebrow" id="devcnt"></span></div>
           <div class="mid"><div class="rows" id="rows"></div></div>
         </div>
       </div></div>`,
@@ -316,17 +378,18 @@ function render(raw) {
   setText('ram', d.ramPercent !== null && d.ramPercent !== undefined ? 'RAM ' + d.ramPercent + '%' : '');
   const list = Array.isArray(d.devices) ? d.devices : [];
   hasDevs = list.length > 0;
+  setText('devcnt', list.length ? list.length + ' ONLINE' : '');
   const rows = document.getElementById('rows'); rows.innerHTML = '';
-  list.slice(0, 6).forEach(dev => {
+  list.forEach(dev => {
     const r = document.createElement('div'); r.className = 'row';
-    const a = document.createElement('span'); a.textContent = String(dev.name || '').slice(0, 22);
+    const a = document.createElement('span'); a.textContent = String(dev.name || dev.ip || '');
     const b = document.createElement('span'); b.textContent = String(dev.ip || '');
     r.append(a, b); rows.appendChild(r);
   });
 }
 render(window.HERMES_DATA || {});
 window.addEventListener('hermes:data', e => render(e.detail || {}));
-setInterval(() => { if (hasDevs) document.getElementById('flip').classList.toggle('flipped'); }, 8000);
+setInterval(() => { if (hasDevs) document.getElementById('flip').classList.toggle('flipped'); }, 10000);
 `,
     }),
     tileArtifact({

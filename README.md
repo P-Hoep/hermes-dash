@@ -1,12 +1,14 @@
 # Hermes Display
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloudflare%20Pages-0078d4?style=for-the-badge)](https://hermes-dash-demo.pages.dev)
+[![Tile Gallery](https://img.shields.io/badge/Tile%20Gallery-Screenshots%20%26%20Catalog-a855f7?style=for-the-badge)](https://hermes-dash-demo.pages.dev/gallery.html)
 [![Agent Setup Spec](https://img.shields.io/badge/For%20AI%20Agents-llms.txt%20%2F%20BOT__INSTALL__GUIDE-10b981?style=for-the-badge)](https://hermes-dash-demo.pages.dev/agents.html)
 [![Android TV APK](https://img.shields.io/badge/Android%20TV%20%2F%20Fire%20TV-Download%20APK-7c3aed?style=for-the-badge)](android/dist/hermes-display.apk)
 
 A self-hosted, real-time **Windows Live Tiles** visual wall for TVs (Google TV, Android TV, Fire TV) and browsers — dynamically composed and updated by **Hermes Agent** (or any MCP-capable AI assistant) over **Streamable HTTP MCP**.
 
 - **Interactive Live Demo**: **https://hermes-dash-demo.pages.dev** *(settings & themes reset on reload)*
+- **Tile Gallery & Screenshots**: **https://hermes-dash-demo.pages.dev/gallery.html**
 - **Automated Bot Install Spec**: [`BOT_INSTALL_GUIDE.md`](BOT_INSTALL_GUIDE.md) or **https://hermes-dash-demo.pages.dev/llms.txt**
 - **Prebuilt Android TV / Fire TV App**: [`android/dist/hermes-display.apk`](android/dist/hermes-display.apk)
 
@@ -38,24 +40,52 @@ All screenshots below were composed live on a 1080p Google TV by Hermes Agent vi
 | :---: | :---: |
 | ![Conway's Game of Life and Custom SVG](docs/screenshots/conway-life-svg.png) | ![Custom Pixel Art Canvas](docs/screenshots/pixel-canvas-showcase.png) |
 
+### More Demo Boards & Tile Examples
+
+| 16 Thinking Animations (`4×4` animated gallery) | Glance Utilities & Live Charts (`4×2`) |
+| :---: | :---: |
+| ![16 Thinking Animations](docs/screenshots/thinking-animations-16.jpg) | ![Glance Utilities and Charts](docs/screenshots/glance-charts.jpg) |
+
+| Travel Itinerary, Recipe, Flashcards & Reference | Live Homelab MCP Board |
+| :---: | :---: |
+| ![Travel Reference Board](docs/screenshots/travel-reference.jpg) | ![Homelab MCP Board](docs/screenshots/homelab-mcp.jpg) |
+
+| Pixel Pets, Custom Pixel Art, Poll & Trivia | Weather, Crypto, Sports & Automata |
+| :---: | :---: |
+| ![Pixel Pets and Games](docs/screenshots/pixel-pets.jpg) | ![World Markets Board](docs/screenshots/world-markets.jpg) |
+
+| Space, Science & Jeopardy! | Seasonal Pixel Holidays & Generative Shaders |
+| :---: | :---: |
+| ![Space and Science Board](docs/screenshots/space-science.jpg) | ![Festive Shaders Board](docs/screenshots/festive-shaders.jpg) |
+
 ---
 
 ## Highlights
 
 - **Authentic Windows Live Tiles Mosaic**: Razor-sharp `0px` corners, `0px` outer margins, `8px` gutters, mathematically verified hole-free `6×4` / `4×2` / `3×2` grids, 3D flip/peek animations, flat Metro loading indicators, zero-idle static background (no wasted GPU loops behind tiles), and automatic vertical + horizontal overflow scrolling.
 - **Zero-Effort `auto-*` Live Tiles**: Agents pass a single input key (`{ query }`, `{ url }`, `{ topic }`, `{ location }`, `{ name }`, `{ mode }`) and the server asynchronously resolves clean edge-to-edge photos, GIFs, HD videos, TMDB movies/actors, YouTube videos, NASA APOD/Mars/NEO, Playwright website screenshots, Firecrawl summaries, Open-Meteo weather, OpenStreetMap pins & routes, ESPN scores, crypto prices, dictionary words, books, Wikipedia, subreddits, cocktails, meals, Pokémon, NOAA aurora, USGS earthquakes, and pure-text Jeopardy! clues.
-- **Built-in Clocks, Simulations & On-the-Fly Drawing**:
+- **Built-in Clocks, Simulations, Thinking Animations & On-the-Fly Drawing**:
   - `live-digital-clock` — live ticking digital + 3D flipping world clock
-  - `live-cellular-automata` — smooth HTML5 Canvas Game of Life, Brian's Brain, HighLife, Rule 30, and Rule 110
+  - **16 Thinking Animations** — Conway/HighLife/Brian's Brain/Rule 30/Rule 110, psychedelic pixel shaders, Night Drive, Crane Valley, Moon Jellies, Event Horizon, Prism Knot, Synapse, Edge Runner, Chromatic Tide, Warp Flight, Flat Trace, Pixel Julia, Switchboard, Regatta, and Paper Tunnel with live previews, per-animation tuning and theme-aware color controls in Settings → Thinking.
+  - Native parent-document rendering for thinking/loading tiles (no per-tile iframe startup) so all animated tiles paint immediately on Fire TV and Android WebView.
   - `live-pixel-pet-world` — animated pixel-art aquarium, cat, dog, bird, and octopus habitats
-  - `live-psychedelic-pixel` — smooth 64×44 pixel shaders (`plasma`, `tunnel`, `kaleidoscope`, `lava`)
   - `live-holiday-pixel` — automatic date-aware seasonal pixel art (New Year's, Halloween, Christmas, Valentine's, St. Patrick's, July 4th, Thanksgiving)
   - `live-jumpscare-tile` — playful silent visual-only jumpscare prank tile
   - `live-svg-canvas` — safe sanitized on-the-fly inline SVG vector drawing
   - `live-pixel-canvas` — draw custom single-frame or multi-frame animated pixel art on the fly
-- **Zero-Waste Display Director + Optional JEV 2-Stage Router**:
-  - Included Hermes plugin ([`hermes-plugin/hermes-display-director/`](hermes-plugin/hermes-display-director/)) checks `/health` for active connected TVs/browsers (`connectedClients > 0`) before spending any tokens, never takes wasteful screenshots on routine updates, and composes a Live Tiles wall with zero voice latency.
-  - **Optional JEV Accelerator (`jev_router.py`)**: If you run an OpenCode Go JEV decision gateway (`opencode-jev` in `config.yaml`), the plugin automatically uses `jev-1.16` to score all enabled tiles in ~300ms, drill down into live MCP sub-options & tile counts in ~250ms, and pre-pack a 10-tile `6×4` mosaic for Hermes to fill in one shot. Automatically falls back to standard `get_dashboard_briefing()` if JEV isn't configured or `HERMES_DISPLAY_USE_JEV=0`.
+  - Eight compact `glance-*` tiles (analog/world clocks, calendar, week progress, daylight, precipitation, wind, temperature trend) and `chart-line` / `chart-bar` / `chart-area` / `chart-donut` data tiles.
+- **Display Director, JEV Intent/Coverage Routing & Parallel Tile Agents**
+  - With a display connected, **JEV** classifies the query’s primary intent and coverage categories, scores the tile catalog against explicit user intent, expands relevant read-only MCP views, and ranks finalists with a 0–4 relevance rubric plus redundancy penalty.
+  - Board size adapts to the configured **1–24 tile range**: a random target N is selected within the min/max range and the top N ranked tiles are packed into a hole-free 6×4 mosaic, with the largest slots assigned to the most relevant tiles.
+  - After the main Hermes reply, **one background subagent per reserved tile** is spawned in parallel; each agent fills only its own slot via `update_panel_slot` instead of waiting for one monolithic director.
+  - Live feeds start immediately. Tiles that need the answer reserve a loading slot; matching tiles keep their iframe when the layout changes. A full-board guard rejects stale slot appends from older turns.
+  - The forecast tiles share Open-Meteo data. Set `HERMES_DISPLAY_LOCATION` and `HERMES_DISPLAY_SECOND_ZONE` in the Hermes environment to change the Minneapolis and Europe/London defaults.
+  - MCP views refresh every 15–60 seconds while displayed. An idle player or empty queue keeps polling. If a refresh fails, the display flags the last confirmed reading and retries.
+  - A visible dashboard sends a WebSocket heartbeat every 10 seconds. Hidden pages, screenshots and connections silent for 30 seconds do not count as viewers. Check `/health` for `connectedClients` and `openSockets`. The director skips automatic generation when no viewers are active.
+  - Servers batch live data changes for 80 ms. The browser keeps existing frames, redraws only affected tiles and substitutes thinking animations locally on failed loads or after 45 seconds without a fill. Grid overflow protection ignores stray tiles that exceed the board’s capacity.
+  - Use `chart-line`, `chart-area`, `chart-bar` or `chart-donut` with 2–12 matching labels and numeric values. For example, `{"title":"Visits","labels":["Mon","Tue"],"values":[12,18]}`. Donut shares must be nonnegative with a positive total.
+  - Use `auto-qr-tile` with `{"url":"https://example.org/"}` to display a scannable link. The server encodes the URL locally. Anyone viewing the screen can scan it.
+  - Set `FINNHUB_API_KEY` on the server to enable `auto-stock-tile`. Supply `{"symbol":"AAPL"}` for a US stock. The server shares quotes across screens, caches each ticker for one minute and shows the quote time.
 - **Self-Healing Tile Validation & Error Recovery**:
   - Missing required keys, invalid URLs/SVG, disabled tiles, or typo'd slugs throw explicit actionable errors with closest slug suggestions and example payloads.
   - Query load failures return structured `slotErrors` immediately (and trigger a 1-shot silent recovery callback for slower async tiles) so the agent can fix or swap the slot automatically.

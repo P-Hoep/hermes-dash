@@ -3,6 +3,22 @@
 export function buildZeroKeyFunTiles(tileArtifact) {
   return [
     tileArtifact({
+      slug: 'auto-qr-tile', name: 'QR code for a link',
+      description: 'Scan with a phone to open a web link, article, ticket, map, recipe or download. Pass url as the complete HTTP or HTTPS link. Generated locally without fetching the destination.',
+      tags: ['qr', 'qr code', 'scan', 'phone', 'link', 'share', 'url'],
+      dataKeys: ['url'], defaultData: {}, bgDark: '#fff',
+      html: '<div class="tile"><img id="qr" alt="Scan to open the link"></div>',
+      extraCss: '#qr{display:block;width:100%;height:100%;object-fit:contain;background:white}',
+      js: `
+function drawQR(d) {
+  const image = document.getElementById('qr');
+  if (!d.qrImage) throw new Error('QR code missing');
+  if (image.getAttribute('src') !== d.qrImage) image.src = d.qrImage;
+}
+drawQR(window.HERMES_DATA);
+window.addEventListener('hermes:data',e=>drawQR(e.detail));`,
+    }),
+    tileArtifact({
       slug: 'auto-cocktail-tile',
       name: 'Auto Cocktail Recipe Live Tile',
       description: 'Zero-effort TheCocktailDB Live Tile! Pass `{ query: "Old Fashioned" }` or `{}` for a random cocktail — full-bleed photo on front, flips to ingredients & instructions!',
@@ -292,10 +308,12 @@ function drawMap(lat, lon) {
   const xf = ((lon + 180) / 360) * n, yf = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
   const cx = Math.floor(xf), cy = Math.floor(yf), offX = (xf - cx) * 256, offY = (yf - cy) * 256;
   const w = window.innerWidth || 320, h = window.innerHeight || 240;
-  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+  const rx = Math.min(4, Math.max(1, Math.ceil(w / 512) + 1));
+  const ry = Math.min(3, Math.max(1, Math.ceil(h / 512) + 1));
+  for (let dx = -rx; dx <= rx; dx++) for (let dy = -ry; dy <= ry; dy++) {
     const tx = ((cx + dx) % n + n) % n, ty = cy + dy; if (ty < 0 || ty >= n) continue;
     const im = document.createElement('img'); im.className = 'map-tile';
-    im.src = 'https://tile.openstreetmap.org/' + z + '/' + tx + '/' + ty + '.png';
+    im.src = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + ty + '/' + tx;
     im.style.left = Math.round(w / 2 - offX + dx * 256) + 'px'; im.style.top = Math.round(h / 2 - offY + dy * 256) + 'px';
     grid.appendChild(im);
   }
@@ -390,10 +408,12 @@ function drawMap(lat, lon) {
   const xf = ((lon + 180) / 360) * n, yf = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
   const cx = Math.floor(xf), cy = Math.floor(yf), offX = (xf - cx) * 256, offY = (yf - cy) * 256;
   const w = window.innerWidth || 320, h = window.innerHeight || 240;
-  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+  const rx = Math.min(4, Math.max(1, Math.ceil(w / 512) + 1));
+  const ry = Math.min(3, Math.max(1, Math.ceil(h / 512) + 1));
+  for (let dx = -rx; dx <= rx; dx++) for (let dy = -ry; dy <= ry; dy++) {
     const tx = ((cx + dx) % n + n) % n, ty = cy + dy; if (ty < 0 || ty >= n) continue;
     const im = document.createElement('img'); im.className = 'map-tile';
-    im.src = 'https://tile.openstreetmap.org/' + z + '/' + tx + '/' + ty + '.png';
+    im.src = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/' + z + '/' + ty + '/' + tx;
     im.style.left = Math.round(w / 2 - offX + dx * 256) + 'px'; im.style.top = Math.round(h / 2 - offY + dy * 256) + 'px';
     grid.appendChild(im);
   }
@@ -609,13 +629,13 @@ setInterval(() => { if (hasBack) document.getElementById('flip').classList.toggl
     tileArtifact({
       slug: 'auto-jeopardy-tile',
       name: 'Auto Jeopardy! Vector Clue Live Tile',
-      description: 'Zero-effort Jeopardy! Live Tile powered by your `jeopardy` vector-store library! Pass `{ topic: "octopuses" }` (or any topic/query, optional `count: 5`) — server queries the vector store in ~25ms, displays iconic Jeopardy! blue clues with golden $value & category on front, and flips in 3D to reveal the answer on the back!',
+      description: 'Zero-effort Jeopardy! Live Tile powered by your `jeopardy` vector-store library! Pass `{ topic: "octopuses" }` (or any topic/query, optional `count: 5`) — server queries the vector store, displays iconic Jeopardy! blue clues with golden $value & category on front, and flips in 3D to reveal the answer on the back!',
       tags: ['auto', 'jeopardy', 'trivia', 'quiz', 'game', 'vector-store'],
-      dataKeys: ['topic', 'query', 'count', 'clues'],
+      dataKeys: ['topic', 'query', 'count', 'clues', 'waitForGuess', 'revealed'],
       defaultData: {},
       bgDark: 'linear-gradient(135deg, #0b18c8, #050a6e)',
       bgLight: 'linear-gradient(135deg, #1d4ed8, #1e3a8a)',
-      extraCss: `.val{color:#fbbf24;font-weight:900;letter-spacing:.04em}.clue-txt{font-family:Georgia,"Times New Roman",serif;font-weight:700;text-transform:uppercase;letter-spacing:.02em;text-shadow:0 2px 6px rgba(0,0,0,.55);line-height:1.28;font-size:clamp(12px,8.6vmin,30px)}.ans-txt{color:#fde047;font-weight:900;font-size:clamp(16px,13vmin,46px);line-height:1.15;text-shadow:0 2px 8px rgba(0,0,0,.45)}`,
+      extraCss: `.val{color:#fbbf24;font-weight:900;letter-spacing:.04em}.clue-txt{font-family:Georgia,"Times New Roman",serif;font-weight:700;text-transform:uppercase;letter-spacing:.02em;text-shadow:0 2px 6px rgba(0,0,0,.55);line-height:1.26;font-size:clamp(11px,8.2vmin,28px)}.clue-txt.med{font-size:clamp(10px,6.6vmin,22px)}.clue-txt.sm{font-size:clamp(9px,5.4vmin,18px)}.ans-txt{color:#fde047;font-weight:900;font-size:clamp(14px,12vmin,42px);line-height:1.15;text-shadow:0 2px 8px rgba(0,0,0,.45)}.ans-txt.med{font-size:clamp(12px,8.5vmin,30px)}.ans-txt.sm{font-size:clamp(11px,6.6vmin,22px)}`,
       html: `<div class="tile"><div class="flip" id="flip">
         <div class="face">
           <div class="top"><span class="eyebrow" id="cat">JEOPARDY!</span><span class="eyebrow val" id="val">$400</span></div>
@@ -625,38 +645,52 @@ setInterval(() => { if (hasBack) document.getElementById('flip').classList.toggl
         <div class="face back" style="background:linear-gradient(135deg,#04088a,#030552)">
           <div class="top"><span class="eyebrow" id="cat2">RESPONSE</span><span class="eyebrow val" id="val2"></span></div>
           <div class="mid" style="justify-content:center"><div class="ans-txt" id="ans"></div></div>
-          <div class="foot"><span id="dd"></span></div>
+          <div class="foot"><span id="dd"></span><span id="idx2"></span></div>
         </div>
       </div></div>`,
       js: `
-let clues = [], pos = 0, flipped = false;
+let clues = [], pos = 0, flipped = false, manual = false, lastSig = '';
+function fitClass(el, base, text) {
+  if (!el) return;
+  const s = String(text || '');
+  el.textContent = s;
+  el.className = base + (s.length > 130 ? ' sm' : s.length > 65 ? ' med' : '');
+}
 function paint() {
   if (!clues.length) {
     setText('cat', 'JEOPARDY!');
     setText('val', '');
-    setText('clue', 'Pass any topic to draw real Jeopardy! clues.');
+    fitClass(document.getElementById('clue'), 'clue-txt', 'Pass any topic to draw real Jeopardy! clues.');
     return;
   }
   const c = clues[pos % clues.length];
-  const dollar = '$' + (c.value || 400);
+  const dollar = typeof c.value === 'string' && c.value.startsWith('$') ? c.value : '$' + (c.value || 400);
+  const idxText = clues.length > 1 ? ((pos % clues.length) + 1) + ' / ' + clues.length : '';
   setText('cat', c.category || 'JEOPARDY!');
   setText('cat2', c.category || 'RESPONSE');
   setText('val', dollar);
   setText('val2', dollar);
-  setText('clue', c.clue || '');
-  setText('ans', c.response || '');
+  fitClass(document.getElementById('clue'), 'clue-txt', c.clue || '');
+  fitClass(document.getElementById('ans'), 'ans-txt', manual && !flipped ? '' : (c.response || c.answer || ''));
   setText('yr', c.year ? String(c.year) : '');
-  setText('idx', clues.length > 1 ? ((pos % clues.length) + 1) + ' / ' + clues.length : '');
+  setText('idx', idxText);
+  setText('idx2', idxText);
   setText('dd', c.dailyDouble ? 'DAILY DOUBLE' : '');
 }
 function render(raw) {
   applyTheme(raw);
   const d = raw || {};
   if (Array.isArray(d.clues) && d.clues.length) {
+    const hold = d.waitForGuess === true;
+    const show = hold && d.revealed === true;
+    const sig = JSON.stringify(d.clues);
+    if (manual === hold && (!hold || show === flipped) && sig === lastSig) return;
+    lastSig = sig;
+    manual = hold;
     clues = d.clues;
     pos = 0;
-    flipped = false;
-    document.getElementById('flip').classList.remove('flipped');
+    flipped = show;
+    document.getElementById('flip').classList.toggle('flipped', show);
     paint();
   } else {
     paint();
@@ -665,7 +699,7 @@ function render(raw) {
 render(window.HERMES_DATA || {});
 window.addEventListener('hermes:data', e => render(e.detail || {}));
 setInterval(() => {
-  if (!clues.length) return;
+  if (manual || !clues.length) return;
   const fl = document.getElementById('flip');
   if (!flipped) {
     flipped = true;
@@ -673,7 +707,7 @@ setInterval(() => {
   } else {
     flipped = false;
     fl.classList.remove('flipped');
-    setTimeout(() => { pos++; paint(); }, 450);
+    setTimeout(() => { if (!manual) { pos = (pos + 1) % clues.length; paint(); } }, 450);
   }
 }, 8000);
 `,
@@ -882,14 +916,14 @@ setInterval(() => document.getElementById('flip').classList.toggle('flipped'), 1
     tileArtifact({
       slug: 'live-cellular-automata',
       name: 'Live Cellular Automata Simulation Tile',
-      description: 'Real-time smooth HTML5 Canvas Cellular Automata Live Tile (zero harsh flashing, silky phosphor trails)! Supports Conway\'s Game of Life (`"life"`), HighLife (`"highlife"`), Brian\'s Brain (`"brians-brain"`), and 1D elementary automata (`"rule30"`, `"rule110"`). Pass `{ rule?: "life"|"highlife"|"brians-brain"|"rule30"|"rule110", palette?: "cyan"|"emerald"|"amber"|"magenta"|"violet", label?: "..." }`.',
-      tags: ['cellular-automata', 'game-of-life', 'simulation', 'canvas', 'generative', 'math', 'dynamic'],
+      description: 'Real-time smooth HTML5 Canvas Cellular Automata Live Tile (zero harsh flashing, silky phosphor trails)! Supports Conway\'s Game of Life (`"life"`), HighLife (`"highlife"`), Brian\'s Brain (`"brians-brain"`), and 1D elementary automata (`"rule30"`, `"rule110"`). Pass `{ rule?: "life"|"highlife"|"brians-brain"|"rule30"|"rule110", palette?: "cyan"|"emerald"|"amber"|"magenta"|"violet", simTitle?: "..." }`.',
+      tags: ['thinking', 'aesthetic', 'cellular-automata', 'game-of-life', 'simulation', 'canvas', 'generative', 'math', 'dynamic'],
       dataKeys: ['rule', 'palette', 'simTitle'],
       defaultData: {},
       bgDark: '#050814',
       bgLight: '#0b1224',
-      extraCss: `.ca-cv{position:absolute;inset:0;width:100%;height:100%;display:block}.ca-hud{position:relative;z-index:2;padding:clamp(8px,4.5vmin,20px);height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;background:linear-gradient(to bottom,rgba(4,7,18,.62),transparent 30%,transparent 72%,rgba(4,7,18,.65))}`,
-      html: `<div class="tile"><canvas class="ca-cv" id="cv"></canvas><div class="ca-hud"><div class="top"><span class="eyebrow" id="lbl">CONWAY'S LIFE</span><span class="eyebrow" id="gen">GEN 1</span></div><div class="foot"><span id="rinfo">B3/S23</span><span id="pop"></span></div></div></div>`,
+      extraCss: `.ca-cv{position:absolute;inset:0;width:100%;height:100%;display:block}.ca-hud{position:relative;z-index:2;padding:clamp(8px,4.5vmin,20px);height:100%;box-sizing:border-box;display:none;flex-direction:column;justify-content:space-between;pointer-events:none;background:linear-gradient(to bottom,rgba(4,7,18,.62),transparent 30%,transparent 72%,rgba(4,7,18,.65))}`,
+      html: `<div class="tile"><canvas class="ca-cv" id="cv"></canvas><div class="ca-hud" style="display:none"><div class="top"><span class="eyebrow" id="lbl"></span><span class="eyebrow" id="gen"></span></div><div class="foot"><span id="rinfo"></span><span id="pop"></span></div></div></div>`,
       js: `
 const PALETTES = {
   cyan:    { bg: '#050914', fade: 'rgba(5,9,20,0.34)', a: '#67e8f9', b: '#22d3ee', c: '#0284c7', d: '#1d4ed8' },
@@ -915,6 +949,7 @@ function initGrid() {
   const w = Math.max(160, window.innerWidth || 320);
   const h = Math.max(120, window.innerHeight || 240);
   cellSz = Math.max(5, Math.min(14, Math.round(Math.min(w, h) / 28)));
+  if(tune.cells) cellSz=Math.max(2,Math.round(w/tune.cells));
   cols = Math.max(18, Math.min(96, Math.floor(w / cellSz)));
   rows = Math.max(14, Math.min(64, Math.floor(h / cellSz)));
   cv.width = cols * cellSz;
@@ -1032,7 +1067,7 @@ function step(draw = true) {
     if (stale > 18) { seedBurst(); stale = 0; }
   }
   gen++;
-  if (draw && (gen <= 2 || gen % 3 === 0)) {
+  if (draw && ruleKey !== 'life' && (gen <= 2 || gen % 3 === 0)) {
     setText('gen', 'GEN ' + gen.toLocaleString());
     setText('pop', alive + ' cells');
   }
@@ -1045,10 +1080,28 @@ function render(raw) {
   ruleKey = RULE_META[rk] ? rk : 'life';
   const pk = String(d.palette || 'cyan').toLowerCase().trim();
   palKey = PALETTES[pk] ? pk : 'cyan';
+  if (tones) {
+    const [bg,d,b,a]=tones.colors;
+    PALETTES.theme={bg,a,b,c:tones.ramp[120],d,fade:bg+Math.round((100-(tune.trail??65))*2.55).toString(16).padStart(2,'0')};
+    palKey='theme';
+  } else if(tune.trail!==undefined) {
+    PALETTES.adjusted={...PALETTES.cyan,fade:PALETTES.cyan.bg+Math.round((100-tune.trail)*2.55).toString(16).padStart(2,'0')};
+    palKey='adjusted';
+  }
   const meta = RULE_META[ruleKey];
-  setText('lbl', d.simTitle ? String(d.simTitle) : meta.name);
-  setText('rinfo', meta.code);
-  const cfgKey = ruleKey + '|' + palKey;
+  const isLife = ruleKey === 'life';
+  const hud = document.querySelector('.ca-hud');
+  if (hud) hud.style.display = isLife ? 'none' : 'flex';
+  if (isLife) {
+    setText('lbl', '');
+    setText('gen', '');
+    setText('rinfo', '');
+    setText('pop', '');
+  } else {
+    setText('lbl', d.simTitle ? String(d.simTitle) : meta.name);
+    setText('rinfo', meta.code);
+  }
+  const cfgKey = JSON.stringify([ruleKey,palKey,tune.cells,tones?.colors]);
   if (cfgKey !== initializedKey) {
     initializedKey = cfgKey;
     initGrid();
@@ -1057,7 +1110,9 @@ function render(raw) {
 render(window.HERMES_DATA || {});
 window.addEventListener('hermes:data', e => render(e.detail || {}));
 window.addEventListener('resize', () => initGrid());
-setInterval(() => step(true), 165);
+function tickLife(){step(true);setTimeout(tickLife,16500/(tune.speed||100));}
+step(true);
+startThinkingMotion(()=>setTimeout(tickLife,16500/(tune.speed||100)));
 `,
     }),
     tileArtifact({
@@ -1124,7 +1179,7 @@ window.addEventListener('hermes:data', e => render(e.detail || {}));
     tileArtifact({
       slug: 'live-pixel-pet-world',
       name: 'Live Animated Pixel Aquarium & Pets Tile',
-      description: 'Cute animated pixel-art habitat & companion Live Tile! Pass `{ scene?: "aquarium" | "cat" | "dog" | "bird" | "octopus", label?: "..." }` — renders crisp live HTML5 Canvas pixel-art animation: swaying coral reef with swimming fish & bubbles (`aquarium`), playful pixel kitty batting yarn (`cat`), happy bouncing pixel pup chasing a ball (`dog`), singing pixel bird on a branch (`bird`), or blinking pixel octopus (`octopus`)!',
+      description: 'Cute animated pixel-art habitat & companion Live Tile! Pass `{ scene?: "aquarium" | "cat" | "dog" | "bird" | "octopus", simTitle?: "..." }` — renders crisp live HTML5 Canvas pixel-art animation: swaying coral reef with swimming fish & bubbles (`aquarium`), playful pixel kitty batting yarn (`cat`), happy bouncing pixel pup chasing a ball (`dog`), singing pixel bird on a branch (`bird`), or blinking pixel octopus (`octopus`)!',
       tags: ['pixel-art', 'aquarium', 'pet', 'cat', 'dog', 'bird', 'octopus', 'cute', 'animation', 'dynamic'],
       dataKeys: ['scene', 'petTitle'],
       defaultData: {},
@@ -1339,8 +1394,8 @@ setInterval(frame, 85);
     tileArtifact({
       slug: 'live-psychedelic-pixel',
       name: 'Live Psychedelic Pixel Art Animation Tile',
-      description: 'Hypnotic, silky-smooth retro psychedelic pixel-art shader Live Tile (zero harsh strobing)! Pass `{ mode?: "plasma" | "tunnel" | "kaleidoscope" | "lava", label?: "..." }` — real-time 64x44 pixel-art color plasma, swirling tunnel, kaleidoscope mandala, or liquid lava waves.',
-      tags: ['psychedelic', 'pixel-art', 'plasma', 'trippy', 'kaleidoscope', 'art', 'animation', 'dynamic'],
+      description: 'Hypnotic, silky-smooth retro psychedelic pixel-art shader Live Tile (zero harsh strobing)! Pass `{ mode?: "plasma" | "tunnel" | "kaleidoscope" | "lava", simTitle?: "..." }` — real-time 64x44 pixel-art color plasma, swirling tunnel, kaleidoscope mandala, or liquid lava waves.',
+      tags: ['thinking', 'aesthetic', 'psychedelic', 'pixel-art', 'plasma', 'trippy', 'kaleidoscope', 'art', 'animation', 'dynamic'],
       dataKeys: ['mode', 'artTitle'],
       defaultData: {},
       bgDark: '#0b0416',
@@ -1368,7 +1423,7 @@ function hslToRgb(h, s, l) {
 }
 
 function draw() {
-  t += 0.055;
+  t += 0.055*(tune.speed||100)/100;
   let p = 0;
   for (let y = 0; y < H; y++) {
     const ny = (y - H / 2) / (H / 2);
@@ -1389,7 +1444,12 @@ function draw() {
         v = 0.5 + 0.25 * Math.sin(nx * 3.4 + t) + 0.25 * Math.sin(ny * 3.2 - t * 0.8 + Math.sin((nx + ny) * 2.4 + t * 0.6));
       }
       // Quantize hue slightly for authentic pixel-art palette bands
-      const qv = Math.floor(v * 12) / 12;
+      const bands=tune.bands||12;
+      const qv = Math.floor(v * bands) / bands;
+      if(tones){
+        const n=parseInt(tones.ramp[Math.round(127+127*Math.sin(qv*5+t*.25))].slice(1),16);
+        buf[p++]=n>>16;buf[p++]=(n>>8)&255;buf[p++]=n&255;buf[p++]=255;continue;
+      }
       const hue = (qv * 0.75 + t * 0.04) % 1;
       const lum = mode === 'lava' ? (0.28 + qv * 0.34) : (0.34 + qv * 0.26);
       const [r, g, b] = hslToRgb(hue, 0.88, lum);
@@ -1403,19 +1463,19 @@ const NAMES = { plasma: 'PIXEL PLASMA', tunnel: 'PIXEL TUNNEL', kaleidoscope: 'P
 function render(raw) {
   applyTheme(raw);
   const d = raw || {};
-  const m = String(d.mode || 'plasma').toLowerCase().trim();
+  const m = String(tune.mode || d.mode || 'plasma').toLowerCase().trim();
   mode = NAMES[m] ? m : 'plasma';
 }
 render(window.HERMES_DATA || {});
 window.addEventListener('hermes:data', e => render(e.detail || {}));
 draw();
-setInterval(draw, 75);
+startThinkingMotion(()=>setInterval(draw, 75));
 `,
     }),
     tileArtifact({
       slug: 'live-holiday-pixel',
       name: 'Live Seasonal & Holiday Pixel Art Tile',
-      description: 'Festive animated pixel-art Holiday Live Tile! Automatically detects today\'s holiday/season (New Year\'s Eve/Day, Valentine\'s Day, St. Patrick\'s Day, 4th of July, Halloween, Thanksgiving, Christmas/Winter) OR pass `{ holiday?: "auto"|"new-years"|"valentine"|"st-patricks"|"july4"|"halloween"|"thanksgiving"|"christmas", label?: "..." }`.',
+      description: 'Festive animated pixel-art Holiday Live Tile! Automatically detects today\'s holiday/season (New Year\'s Eve/Day, Valentine\'s Day, St. Patrick\'s Day, 4th of July, Halloween, Thanksgiving, Christmas/Winter) OR pass `{ holiday?: "auto"|"new-years"|"valentine"|"st-patricks"|"july4"|"halloween"|"thanksgiving"|"christmas", simTitle?: "..." }`.',
       tags: ['holiday', 'pixel-art', 'new-years', 'halloween', 'christmas', 'seasonal', 'festive', 'animation', 'dynamic'],
       dataKeys: ['holiday', 'holidayTitle'],
       defaultData: {},

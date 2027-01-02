@@ -20,7 +20,7 @@
   let revision = 1;
   let autoCycle = true;
   let theme = { palette: 'metro', mode: 'dark', colorFilter: 'none', customCss: '', tileRadius: 0, tileGap: 8, accentColor: null, liveFlip: true };
-  let settings = { disabledArtifacts: [], directorPrompt: 'Demo Mode: Try changing Color Profiles, Theme Palettes, Custom CSS, or clicking any tile to expand fullscreen!', voiceProfile: 'demo' };
+  let settings = { disabledArtifacts: [], directorPrompt: 'Demo Mode: Try changing Color Profiles, Theme Palettes, Custom CSS, or clicking any tile to expand fullscreen!', voiceProfile: 'demo', tileCountMin: 6, tileCountMax: 10 };
   const apiKeys = bundle.apiKeys.map((k) => ({ ...k }));
   const tiles = bundle.artifactList.map((t) => ({ ...t }));
   const sockets = new Set();
@@ -90,7 +90,7 @@
     if (st) st.textContent = 'Demo ' + (activeSceneIdx + 1) + '/' + bundle.scenes.length;
   }
 
-  // Auto-cycle quickly (every 9s) through all 6 diverse boards unless user is in a modal or expanded tile!
+  // Auto-cycle quickly through all diverse boards unless user is in a modal or expanded tile!
   setInterval(() => {
     if (!autoCycle) return;
     const anyModal = document.querySelector('.hd-modal:not(.hidden)');
@@ -141,8 +141,21 @@
     }
     if (p === '/api/settings' && method === 'PUT') {
       const body = JSON.parse(init.body || '{}');
+      if (body.thinkingTile) settings.thinkingTile = body.thinkingTile;
+      if (body.thinkingOptions) settings.thinkingOptions = { ...settings.thinkingOptions, ...body.thinkingOptions };
       if (body.voiceProfile !== undefined) settings.voiceProfile = String(body.voiceProfile);
       if (body.directorPrompt !== undefined) settings.directorPrompt = String(body.directorPrompt);
+      if (body.tileCountMin !== undefined || body.tileCountMax !== undefined) {
+        let lo = Math.max(1, Math.min(24, Number(body.tileCountMin ?? settings.tileCountMin ?? 6)));
+        let hi = Math.max(1, Math.min(24, Number(body.tileCountMax ?? settings.tileCountMax ?? 10)));
+        if (lo > hi) {
+          if (body.tileCountMin !== undefined && body.tileCountMax === undefined) hi = lo;
+          else if (body.tileCountMax !== undefined && body.tileCountMin === undefined) lo = hi;
+          else [lo, hi] = [hi, lo];
+        }
+        settings.tileCountMin = lo;
+        settings.tileCountMax = hi;
+      }
       if (body.theme && typeof body.theme === 'object') {
         theme = { ...theme, ...body.theme };
         revision++;
@@ -205,11 +218,22 @@
       infoBtn.title = 'About Hermes Display & GitHub Repo';
       infoBtn.textContent = 'ⓘ';
 
+      const galleryBtn = document.createElement('a');
+      galleryBtn.id = 'demo-gallery-btn';
+      galleryBtn.className = 'pill-btn';
+      galleryBtn.href = '/gallery.html';
+      galleryBtn.target = '_blank';
+      galleryBtn.rel = 'noopener';
+      galleryBtn.title = 'Tile Showcase & Screenshots';
+      galleryBtn.textContent = '▦';
+      galleryBtn.style.textDecoration = 'none';
+
       if (askBtn) {
         pill.insertBefore(nextBtn, askBtn);
         pill.insertBefore(infoBtn, askBtn);
+        pill.insertBefore(galleryBtn, askBtn);
       } else {
-        pill.append(nextBtn, infoBtn);
+        pill.append(nextBtn, infoBtn, galleryBtn);
       }
 
       const modal = document.createElement('div');
@@ -222,7 +246,7 @@
           <div class="hd-modal-hdr">
             <div>
               <h3>Hermes Display — Windows Live Tiles for AI Agents</h3>
-              <p class="hd-muted">Interactive static demo · cycles through 6 layouts every 9s (settings reset on reload)</p>
+              <p class="hd-muted">Interactive static demo · cycles through 9 layouts every 9s (settings reset on reload)</p>
             </div>
             <button id="demo-info-close" class="hd-icon-btn" title="Close">✕</button>
           </div>
@@ -244,6 +268,7 @@
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;">
               <a class="hd-btn hd-btn-primary" style="text-decoration:none;" href="https://github.com/P-Hoep/hermes-dash" target="_blank" rel="noopener">GitHub Repository ↗</a>
+              <a class="hd-btn" style="text-decoration:none;" href="/gallery.html" target="_blank" rel="noopener">Tile Gallery &amp; Screenshots ↗</a>
               <a class="hd-btn" style="text-decoration:none;" href="/agents.html" target="_blank" rel="noopener">Agent Setup Guide (/agents.html) ↗</a>
               <a class="hd-btn" style="text-decoration:none;" href="/llms.txt" target="_blank" rel="noopener">Raw llms.txt ↗</a>
               <a class="hd-btn" style="text-decoration:none;" href="https://github.com/P-Hoep/hermes-dash/raw/main/android/dist/hermes-display.apk" target="_blank" rel="noopener">Android TV APK ⬇</a>

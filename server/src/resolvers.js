@@ -1,6 +1,10 @@
+import { qrData } from './qr.js';
+import crypto from 'node:crypto';
 import { config } from './config.js';
 import { validateSafeRemoteUrl } from './security.js';
+import { quote } from './quotes.js';
 import { resolveExtraAutoTiles } from './resolvers-extra.js';
+import { resolveMcpTileView } from './oliver-mcp-views.js';
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
   const controller = new AbortController();
@@ -323,7 +327,7 @@ async function cacheRemoteImage(store, imgUrl, prefix = 'img', timeoutMs = 6500)
   }
 }
 
-async function fetchTmdb(store, { query, person }) {
+async function fetchTmdb(store, { query, person, poster }) {
   const key = process.env.TMDB_API_KEY;
   if (!key) return null;
   const rawQ = String(person || query || '').trim();
@@ -383,6 +387,7 @@ async function fetchTmdb(store, { query, person }) {
       if (shortQ && shortQ !== q) hit = await queryEndpoint('search/movie', shortQ);
     }
   }
+  if (poster && !hit?.poster_path) throw new Error("No official poster found for " + rawQ);
   if (!hit) {
     // Graceful photo fallback so a movie tile NEVER renders as a blank dark "Cinema" box
     const found = await searchAndCacheMedia(store, { query: `${q} film`, kind: 'photo', limit: 2, cacheCount: 1 });
@@ -399,9 +404,10 @@ async function fetchTmdb(store, { query, person }) {
   }
 
   const isPerson = Boolean(person) || hit.media_type === 'person' || (Boolean(hit.profile_path) && !hit.title && !hit.backdrop_path);
-  const imgPath = isPerson ? hit.profile_path : hit.backdrop_path || hit.poster_path;
+  const imgPath = isPerson ? hit.profile_path : poster ? hit.poster_path : hit.backdrop_path || hit.poster_path;
   const rawImg = imgPath ? `https://image.tmdb.org/t/p/w1280${imgPath}` : '';
   let imageUrl = rawImg ? await cacheRemoteImage(store, rawImg, `tmdb_${q}`) : '';
+  if (poster && !imageUrl) throw new Error("Could not load official poster for " + rawQ);
   if (!imageUrl) {
     const found = await searchAndCacheMedia(store, { query: `${hit.title || hit.name || q} movie`, kind: 'photo', limit: 2, cacheCount: 1 });
     imageUrl = found.items[0]?.url || '';
@@ -833,6 +839,58 @@ export async function geocodeAddress(address) {
 export async function resolveSmartArtifactData(store, feedManager, slug, data = {}) {
   if (!slug || !data || typeof data !== 'object') return data;
   const out = { ...data };
+  if (slug === 'auto-qr-tile') return qrData(out);
+  if (slug === 'auto-stock-tile') {
+    try { return await quote(out); }
+    catch (error) { return { symbol: out.symbol || out.ticker, error: error.message }; }
+  }
+  if (slug === 'jeopardy-trivia-grid') {
+    const existingList = Array.isArray(out.jeopardyBoard?.clues)
+      ? out.jeopardyBoard.clues
+      : Array.isArray(out.clues)
+        ? out.clues
+        : null;
+    if (existingList && existingList.length >= 2) {
+      const cats = [...new Set(existingList.map((c) => c.category).filter(Boolean))];
+      return {
+        jeopardyBoard: {
+          categories: out.jeopardyBoard?.categories || out.categories || cats,
+          clues: existingList,
+          activeClue: existingList[0],
+        },
+      };
+    }
+    const manualSingle = out.jeopardyBoard?.activeClue || out.activeClue;
+    const topic = String(out.topic || out.query || out.jeopardyBoard?.categories?.[0] || out.categories?.[0] || '').trim();
+    if (!manualSingle || (!out.waitForGuess && topic)) {
+      const desired = Math.min(Math.max(Number(out.count) || 5, 3), 12);
+      const result = await resolveSmartArtifactData(store, feedManager, 'auto-jeopardy-tile', { ...out, topic: topic || 'science and space', count: desired });
+      const fetched = Array.isArray(result.clues)
+        ? result.clues.map((c) => ({
+            category: c.category || topic || 'TRIVIA',
+            value: '$' + (Number(c.value) || 400),
+            clue: c.clue,
+            answer: c.response,
+            year: c.year || null,
+            dailyDouble: Boolean(c.dailyDouble),
+          }))
+        : [];
+      const merged = manualSingle
+        ? [manualSingle, ...fetched.filter((f) => f.clue !== manualSingle.clue)].slice(0, desired)
+        : fetched;
+      if (!merged.length) return { error: 'No Jeopardy clues found. Try another topic.' };
+      const cats = [...new Set(merged.map((c) => c.category).filter(Boolean))];
+      return {
+        jeopardyBoard: {
+          categories: cats.length ? cats : [topic || 'Trivia'],
+          clues: merged,
+          activeClue: merged[0],
+        },
+      };
+    }
+    if (out.activeClue) return { jeopardyBoard: { categories: out.categories || [], clues: [out.activeClue], activeClue: out.activeClue } };
+  }
+  if (slug === 'glance-world' && !out.timezone) out.timezone = process.env.HERMES_DISPLAY_SECOND_ZONE || 'Europe/London';
 
   try {
     if (slug === 'auto-photo-tile' || slug === 'live-photo-peek') {
@@ -866,11 +924,16 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
         const wiki = await fetchWikiSummary(store, String(topic));
         Object.assign(out, wiki);
       }
-    } else if (slug === 'auto-weather-tile' || slug === 'weather-current-hero' || slug === 'weather-7day-forecast') {
-      const loc = out.location || out.city || out.query;
+    } else if (['glance-rain', 'glance-trend', 'glance-wind', 'glance-sun'].includes(slug) || slug === 'auto-weather-tile' || slug === 'weather-current-hero' || slug === 'weather-7day-forecast') {
+      const loc = out.location || out.city || out.query || (slug.startsWith('glance-') && (process.env.HERMES_DISPLAY_LOCATION || 'Minneapolis, MN'));
       if (loc && feedManager && !out.temperature && !out.temp) {
+        const id = 'auto_weather_' + String(loc).toLowerCase().replace(/[^a-z0-9]+/g, '_') + (out.units === 'metric' ? '_metric' : '');
+        if (slug.startsWith('glance-') || slug === 'auto-weather-tile') out.weatherKey = id;
+        const existing = store.getFeed(id);
+        if (existing?.enabled && (feedManager.inFlight.has(id) ||
+            (store.state.data[id] && Date.now() - Date.parse(existing.lastUpdatedAt) < 600000))) return out;
         await feedManager.configureFeed({
-          id: `auto_weather_${String(loc).toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+          id,
           provider: 'weather',
           params: { location: String(loc), units: out.units || 'imperial' },
           intervalSeconds: 600,
@@ -881,8 +944,9 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
       const topic = out.topic || out.query;
       const rssUrl = out.rssUrl || (topic ? `https://news.google.com/rss/search?q=${encodeURIComponent(String(topic))}&hl=en-US&gl=US&ceid=US:en` : null);
       if (rssUrl && feedManager && !out.headlines) {
+        out.newsKey = 'auto_news_' + crypto.createHash('sha256').update(rssUrl).digest('hex').slice(0,16);
         await feedManager.configureFeed({
-          id: `auto_news_${String(topic || 'feed').toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+          id: out.newsKey,
           provider: 'rss',
           params: { urls: [rssUrl], label: out.label || (topic ? `${topic} News` : 'Live News'), maxItems: 10 },
           intervalSeconds: 300,
@@ -920,9 +984,9 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
       }
     } else if (slug === 'auto-movie-tile') {
       const q = out.query || out.movie || out.film || (out.title && out.title !== 'Cinema' ? out.title : '') || out.name;
-      const person = out.person || out.actor || out.director;
+      const person = out.query || out.movie || out.film ? undefined : out.person || out.actor || out.director;
       if ((q || person) && !out.imageUrl) {
-        const info = await fetchTmdb(store, { query: q, person });
+        const info = await fetchTmdb(store, { query: q, person, poster: out.poster });
         if (info) Object.assign(out, info);
       }
     } else if (slug === 'auto-imagine-tile') {
@@ -989,6 +1053,42 @@ export async function resolveSmartArtifactData(store, feedManager, slug, data = 
       }
     } else if (await resolveExtraAutoTiles(store, { cacheRemoteImage, geocodeAddress }, slug, out)) {
       // handled by resolvers-extra.js
+    } else if (slug.startsWith('mcp-') && (out.view || out.query || out.container)) {
+      try {
+        const viewData = await resolveMcpTileView(slug, out);
+        if (viewData) out.mcpView = viewData;
+      } catch (err) {
+        out.error = err?.message || 'MCP view query failed';
+      }
+      if (feedManager) {
+        const mcpAutoMap = {
+          'mcp-qbittorrent-live': { service: 'qbittorrent', interval: 15 },
+          'mcp-jellyfin-live': { service: 'jellyfin', interval: 15 },
+          'mcp-audiobookshelf-live': { service: 'audiobookshelf', interval: 30 },
+          'mcp-navidrome-live': { service: 'navidrome', interval: 15 },
+          'mcp-docker-live': { service: 'docker', interval: 30 },
+          'mcp-router-live': { service: 'router', interval: 30 },
+          'mcp-media-mover-live': { service: 'media_mover', interval: 30 },
+          'mcp-vectors-live': { service: 'vectors', interval: 60 },
+          'mcp-smart-plugs-live': { service: 'smart_plugs', interval: 15 },
+          'mcp-music-assistant-live': { service: 'music_assistant', interval: 15 },
+          'mcp-beszel-live': { service: 'beszel', interval: 15 },
+        };
+        const spec = mcpAutoMap[slug];
+        if (spec) {
+          const feedId = `oliver_mcp_${spec.service}`;
+          if (!store.state.feeds.find((f) => f.id === feedId)) {
+            feedManager.configureFeed({
+              id: feedId,
+              provider: 'mcp_oliver',
+              params: { service: spec.service },
+              targetDataKey: `mcp_${spec.service}`,
+              intervalSeconds: spec.interval,
+              enabled: true,
+            }).catch(() => {});
+          }
+        }
+      }
     } else if (feedManager) {
       // Auto-wire real-time Oliver MCP pollers for live homelab/media tiles!
       const mcpAutoMap = {

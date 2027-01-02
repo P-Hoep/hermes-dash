@@ -1,3 +1,4 @@
+import { refreshVisibleViews } from './oliver-mcp-views.js';
 import crypto from 'node:crypto';
 import { validateSafeRemoteUrl } from './security.js';
 import { fetchOliverMcpFeed } from './oliver-mcp-feeds.js';
@@ -164,7 +165,7 @@ async function fetchWeatherFeed(params = {}) {
 
   const wxUrl =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,surface_pressure` +
+    `&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure` +
     `&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index` +
     `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset` +
     `&temperature_unit=${tempUnit}&wind_speed_unit=${windUnit}&precipitation_unit=${precipUnit}&timezone=auto&forecast_days=7`;
@@ -255,6 +256,12 @@ async function fetchWeatherFeed(params = {}) {
     description: curWmo.words,
     humidity: Math.round(Number(cur.relative_humidity_2m ?? 0)),
     windSpeed: Math.round(Number(cur.wind_speed_10m ?? 0)),
+    windDirection: cur.wind_direction_10m,
+    solarEvents: ['sunrise', 'sunset'].flatMap(key => (daily[key] || []).filter(Boolean).map(time => ({
+      label: key === 'sunrise' ? 'Sunrise' : 'Sunset',
+      time: time.slice(11, 16),
+      at: Date.parse(time + 'Z') - Number(wx.utc_offset_seconds || 0) * 1000,
+    }))).sort((a, b) => a.at - b.at),
     windUnit: windLabel,
     windGust: Math.round(Number(cur.wind_gusts_10m ?? 0)),
     pressure: Math.round(Number(cur.surface_pressure ?? 1013)),
@@ -358,6 +365,29 @@ export class FeedManager {
     }
   }
 
+  // Only automatic dashboard feeds follow the viewed scene. Keep manually
+  // configured feeds available to other consumers while someone is watching.
+  visible(feed) {
+    if (!this.store.connectedClients) return false;
+    const elements = this.store.state.scene.elements;
+    if (feed.id.startsWith('oliver_mcp_')) {
+      return elements.some(el => el.props?.dataKeys?.includes(feed.targetDataKey) ||
+        el.dataKey === feed.targetDataKey || el.props?.artifactSlug === 'mcp-' + feed.params.service.replaceAll('_','-') + '-live');
+    }
+    if (feed.id.startsWith('auto_weather_')) return elements.some(el => el.props?.instanceData?.weatherKey === feed.id);
+    if (feed.id.startsWith('auto_news_')) return elements.some(el => el.props?.instanceData?.newsKey === feed.id ||
+      (el.props?.artifactSlug === 'auto-news-tile' && !el.props.instanceData?.newsKey));
+    return true;
+  }
+
+  resumeVisible() {
+    for (const feed of this.store.listFeeds()) {
+      if (!feed.enabled || !this.visible(feed)) continue;
+      if (Date.now() - Date.parse(feed.lastUpdatedAt) < feed.intervalSeconds * 1000) continue;
+      this.refreshFeed(feed.id).catch(() => {});
+    }
+  }
+
   stopFeed(id) {
     const handle = this.timers.get(id);
     if (handle) {
@@ -372,11 +402,11 @@ export class FeedManager {
     const minSec = feed.provider === 'mcp_oliver' ? 10 : 30;
     const intervalMs = Math.max(minSec, Number(feed.intervalSeconds) || 300) * 1000;
     const handle = setInterval(() => {
-      this.refreshFeed(feed.id).catch(() => {});
+      if (this.visible(feed)) this.refreshFeed(feed.id).catch(() => {});
     }, intervalMs);
     handle.unref?.();
     this.timers.set(feed.id, handle);
-    if (runImmediately) {
+    if (runImmediately && this.visible(feed)) {
       this.refreshFeed(feed.id).catch(() => {});
     }
   }
@@ -384,6 +414,13 @@ export class FeedManager {
   async configureFeed({ id, provider, params = {}, targetDataKey, intervalSeconds = 300, enabled = true }) {
     const feedId = id || `${provider}_${crypto.randomBytes(4).toString('hex')}`;
     const minSec = provider === 'mcp_oliver' ? 10 : 30;
+    const current = this.store.getFeed(feedId);
+    if (enabled && current?.enabled && this.timers.has(feedId) && current.provider === provider &&
+        current.intervalSeconds === Number(intervalSeconds) && (!targetDataKey || current.targetDataKey === targetDataKey) &&
+        JSON.stringify(current.params) === JSON.stringify(params) && !current.lastError &&
+        Date.now() - Date.parse(current.lastUpdatedAt) < current.intervalSeconds * 1000) {
+      return { feed: current, refreshed: { skipped: true } };
+    }
     const record = this.store.upsertFeed({
       id: feedId,
       provider,
@@ -412,11 +449,16 @@ export class FeedManager {
     if (!feed) throw new Error(`Live feed "${id}" not found.`);
     if (this.inFlight.has(id)) return { skipped: true };
     this.inFlight.add(id);
+    const service = feed.provider === 'mcp_oliver' && feed.params?.service;
+    const views = service && this.store.connectedClients
+      ? refreshVisibleViews(this.store, service).catch(err => console.warn('[views]', err.message))
+      : null;
 
     try {
       let entries = {};
       if (feed.provider === 'weather') {
         entries = await fetchWeatherFeed(feed.params);
+        if (feed.id.startsWith('auto_weather_')) entries[feed.id] = entries.weatherForecast;
         if (feed.targetDataKey && !entries[feed.targetDataKey]) {
           entries[feed.targetDataKey] = entries.weather;
         }
@@ -433,14 +475,18 @@ export class FeedManager {
         throw new Error(`Unsupported live feed provider "${feed.provider}"`);
       }
 
-      this.store.publishData({ entries, merge: true });
+      if (service && entries['mcp_' + service]) entries['mcp_' + service].refreshFailed = false;
+      if (feed.id.startsWith('auto_news_')) entries = { [feed.id]: entries.news };
+      this.store.publishData({ entries, merge: true, polling: true });
       this.store.updateFeedStatus(id, { lastUpdatedAt: new Date().toISOString(), lastError: null });
       return { ok: true, updatedKeys: Object.keys(entries) };
     } catch (err) {
       console.error(`[feeds] Refresh failed for ${id}:`, err.message);
+      if (service) this.store.publishData({ key: 'mcp_' + service, value: { refreshFailed: true }, merge: true });
       this.store.updateFeedStatus(id, { lastError: err.message });
       return { ok: false, error: err.message };
     } finally {
+      await views;
       this.inFlight.delete(id);
     }
   }

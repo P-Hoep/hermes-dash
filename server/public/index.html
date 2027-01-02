@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Hermes Display</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/app/styles.css?v=21">
+  <link rel="stylesheet" href="/app/styles.css?v=26">
 </head>
 <body class="theme-dark">
   <div id="app-root">
@@ -81,6 +81,7 @@
       <div class="hd-modal-hdr">
         <div class="hd-tabs" role="tablist">
           <button class="hd-tab active" data-tab="tiles" role="tab">Tiles</button>
+          <button class="hd-tab" data-tab="thinking" role="tab">Thinking</button>
           <button class="hd-tab" data-tab="bot" role="tab">Bot Prompt &amp; Profile</button>
           <button class="hd-tab" data-tab="apikeys" role="tab">API Keys</button>
           <button class="hd-tab" data-tab="local" role="tab">This Device</button>
@@ -115,8 +116,69 @@
         </div>
       </div>
 
-      <!-- TAB 2: GLOBAL BOT PROMPT & VOICE PROFILE -->
+      <!-- TAB 2: THINKING & LOADING TILE (GLOBAL) -->
+      <div id="tab-thinking" class="hd-tab-pane hidden">
+        <p class="hd-muted" style="margin-bottom:12px;">
+          <strong>Preview</strong> shows the animation here. <strong>Tune</strong> adjusts colors and motion. <strong>Use</strong> activates it. <strong>Follow display</strong> uses each screen’s theme.
+        </p>
+        <div class="hd-tiles-layout">
+          <div id="thinking-list" class="hd-tile-list"></div>
+          <div id="thinking-preview-pane" class="hd-preview-pane">
+            <div class="hd-preview-hdr">
+              <strong id="thinking-preview-title">Active Thinking Tile</strong>
+              <span id="thinking-preview-slug" class="hd-muted"></span>
+            </div>
+            <div class="hd-preview-stage" id="thinking-preview-stage">
+              <div class="hd-muted" style="padding:20px;text-align:center;">Select any thinking tile to preview it live.</div>
+            </div>
+            <div id="thinking-editor"></div>
+            <div id="thinking-preview-desc" class="hd-preview-desc"></div>
+          </div>
+        </div>
+        <div class="hd-actions" style="margin-top:10px;">
+          <span id="thinking-save-status" class="hd-muted"></span>
+        </div>
+      </div>
+
+      <!-- TAB 3: GLOBAL BOT PROMPT & VOICE PROFILE -->
       <div id="tab-bot" class="hd-tab-pane hidden">
+        <div class="hd-form-group">
+          <label>Board Tile Count Range (Global — JEV picks within this range)</label>
+          <p class="hd-muted">Set the minimum and maximum number of tiles JEV creates for each board (1–24, one per 6×4 grid cell). Lower counts give larger hero tiles; higher counts pack more info. Changes save automatically and apply to the next query.</p>
+          <div class="hd-profile-chips" id="tile-range-presets">
+            <button type="button" class="hd-chip" data-range="3,5">Focused (3–5)</button>
+            <button type="button" class="hd-chip" data-range="4,7">Medium (4–7)</button>
+            <button type="button" class="hd-chip" data-range="6,10">Balanced (6–10)</button>
+            <button type="button" class="hd-chip" data-range="8,12">Dense (8–12)</button>
+            <button type="button" class="hd-chip" data-range="12,24">Packed (12–24)</button>
+          </div>
+          <div class="hd-inline-row" style="margin-top:8px;">
+            <label for="tile-count-min" style="display:flex;align-items:center;gap:8px;margin:0;flex:1;">
+              <span class="hd-muted" style="white-space:nowrap;">Min tiles</span>
+              <select id="tile-count-min">
+                <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                <option value="5">5</option><option value="6" selected>6</option><option value="7">7</option><option value="8">8</option>
+                <option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                <option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option>
+                <option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+                <option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option>
+              </select>
+            </label>
+            <label for="tile-count-max" style="display:flex;align-items:center;gap:8px;margin:0;flex:1;">
+              <span class="hd-muted" style="white-space:nowrap;">Max tiles</span>
+              <select id="tile-count-max">
+                <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+                <option value="9">9</option><option value="10" selected>10</option><option value="11">11</option><option value="12">12</option>
+                <option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option>
+                <option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+                <option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option>
+              </select>
+            </label>
+          </div>
+          <span id="tile-range-save-status" class="hd-muted" style="display:block;margin-top:6px;font-size:12px;"></span>
+        </div>
+
         <div class="hd-form-group">
           <label for="voice-profile-input">Voice Assistant User Profile (Global)</label>
           <div class="hd-profile-chips" id="profile-chips">
@@ -225,7 +287,8 @@
 
         <div class="hd-form-group">
           <label for="local-dim-range">Screen Dimmer: <strong id="local-dim-val">0%</strong></label>
-          <input id="local-dim-range" type="range" min="0" max="75" step="5" value="0" />
+          <input id="local-dim-range" aria-describedby="dim-hint" type="range" min="0" max="75" step="5" value="0" />
+          <small id="dim-hint">Select to adjust</small>
         </div>
 
         <div class="hd-form-group">
@@ -260,6 +323,6 @@
     </div>
   </div>
 
-  <script type="module" src="/app/renderer.js?v=21"></script></script>
+  <script type="module" src="/app/renderer.js?v=40"></script>
 </body>
 </html>

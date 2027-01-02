@@ -197,3 +197,133 @@ test('MCP rejects anonymous and executes tools including reusable artifacts', as
   assert.equal(statePayload.data.temp, '68°F');
   assert.equal(statePayload.scene.elements[0].type, 'html');
 });
+
+test('reserved tiles fill in place and reject obsolete replies', async () => {
+  const call = async (name, args) => (await mcpCall('tools/call', { name, arguments: args })).result;
+  const tile = { slot: 'hero', slug: 'live-svg-canvas', colSpan: 2, rowSpan: 1 };
+  const create = async () => JSON.parse((await call('set_panel', {
+    columns: 2, rows: 1, panels: [{ ...tile, deferred: true, data: { prompt: "Private drawing request" } }],
+  })).content[0].text);
+  const old = await create();
+  const pending = JSON.parse((await call('get_display_state', {})).content[0].text).scene.elements[0].props;
+  assert.equal(pending.loadingCategory, 'Illustration');
+  assert.equal(pending.loadingLabel, 'Drawing the image…');
+  assert.deepEqual(old.loadingSlots, ['hero']);
+  const board = await create();
+  const fill = expectedSceneId => call('update_panel_slot', {
+    expectedSceneId, slot: 'hero', slug: tile.slug, data: { svg: '<svg viewBox="0 0 2 1"></svg>' },
+  });
+  assert.equal((await fill(old.sceneId)).isError, true);
+  assert.equal((await fill(board.sceneId)).isError, undefined);
+  const state = JSON.parse((await call('get_display_state', {})).content[0].text);
+  assert.equal(state.scene.elements.length, 1);
+  assert.equal(state.scene.elements[0].layout.colSpan, 2);
+  assert.ok(!state.scene.elements[0].props.loading);
+});
+
+test('stale update_panel_slot cannot append an extra tile to a full board', async () => {
+  const call = async (name, args) => (await mcpCall('tools/call', { name, arguments: args })).result;
+  await call('set_panel', {
+    columns: 6, rows: 4,
+    panels: [{ slot: 't1', slug: 'hermes-answer-tile', colSpan: 6, rowSpan: 4, data: { title: 'Full', summary: 'Complete' } }],
+  });
+  const stale = await call('update_panel_slot', {
+    slot: 't8', slug: 'entry-lock-timeline', data: { entries: [] },
+  });
+  assert.equal(stale.isError, true);
+  assert.match(stale.content[0].text, /board is full|Board replaced/i);
+  const state = JSON.parse((await call('get_display_state', {})).content[0].text);
+  assert.equal(state.scene.elements.length, 1);
+});
+
+test('MCP views deduplicate refreshes, retry failures and ignore replaced slots', async () => {
+  process.env.AUTH_TOKEN = MCP_TOKEN;
+  process.env.VIEWER_USERS = 'test:test';
+  process.env.DATA_DIR = tmpData;
+  const { refreshVisibleViews } = await import('../src/oliver-mcp-views.js');
+  const slot = id => ({ id, props: {
+    artifactSlug: 'mcp-music-assistant-live',
+    instanceData: { view: 'queue', mcpView: { updatedAt: 'first' } },
+  } });
+  const scene = { id: 'board', elements: [slot('a'), slot('b')] };
+  const store = {
+    state: { scene },
+    patchElementIfScene(sceneId, id, patch) {
+      assert.equal(sceneId, scene.id);
+      Object.assign(scene.elements.find(e => e.id === id).props, patch.props);
+    },
+  };
+  let calls = 0;
+  await refreshVisibleViews(store, 'music_assistant', async () => {
+    calls++;
+    throw new Error('offline');
+  });
+  assert.equal(calls, 1);
+  assert.ok(scene.elements.every(e => e.props.refreshFailed && e.props.instanceData.mcpView.updatedAt === 'first'));
+  await refreshVisibleViews(store, 'music_assistant', async () => {
+    await Promise.resolve(); // Both slots have started waiting on the same request.
+    scene.elements[1] = slot('b');
+    return { updatedAt: 'second' };
+  });
+  assert.equal(scene.elements[0].props.instanceData.mcpView.updatedAt, 'second');
+  assert.equal(scene.elements[0].props.refreshFailed, false);
+  assert.equal(scene.elements[1].props.instanceData.mcpView.updatedAt, 'first');
+});
+
+test('visible viewers receive batched deltas, hidden sockets resume with current state', async () => {
+  const login = await fetch(BASE + '/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'alice', password: 'testpass1' }),
+  });
+  const ws = new WebSocket('ws://127.0.0.1:' + PORT + '/ws', {
+    headers: { Cookie: login.headers.get('set-cookie').split(';')[0] },
+  });
+  const messages = [];
+  ws.on('message', raw => messages.push(JSON.parse(raw)));
+  const count = async () => (await (await fetch(BASE + '/health')).json()).connectedClients;
+  const announce = visible => {
+    ws.send(JSON.stringify({ type: 'viewer', visible, deltas: true }));
+    // Ordering barrier on the same socket.
+    ws.send(JSON.stringify({ type: 'ping' }));
+    return new Promise(resolve => {
+      function onMessage(raw) {
+        if (JSON.parse(raw).type !== 'pong') return;
+        ws.off('message', onMessage);
+        resolve();
+      }
+      ws.on('message', onMessage);
+    });
+  };
+  const publish = value => mcpCall('tools/call', { name: 'publish_data', arguments: { key: 'visits', value } });
+  try {
+    await new Promise(resolve => ws.once('message', resolve));
+    assert.equal(await count(), 0);
+    await announce(true);
+    assert.equal(await count(), 1);
+    await publish(10);
+    await publish(11);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    const batches = () => messages.filter(m => m.type === 'live:update');
+    assert.equal(batches().length, 1);
+    assert.deepEqual(batches()[0].changed, { visits: 11 });
+    assert.ok(!batches()[0].data);
+    await publish(11);
+    await new Promise(resolve => setTimeout(resolve, 120));
+    assert.equal(batches().length, 1);
+    await announce(false);
+    assert.equal(await count(), 0);
+    await publish(12);
+    await announce(true);
+    assert.equal(messages.filter(m => m.type === 'state:full').at(-1).state.data.visits, 12);
+  } finally { ws.close(); }
+});
+
+test('chart validation rejects invalid shares and mismatched labels before updating the scene', async () => {
+  for (const values of [[1], [-1, 3], [0, 0]]) {
+    const res = await mcpCall('tools/call', { name: 'set_panel', arguments: {
+      columns: 1, rows: 1, panels: [{ slot: 'a', slug: 'chart-donut', data: { labels: ['A', 'B'], values } }],
+    } });
+    assert.equal(res.result.isError, true);
+    assert.match(res.result.content[0].text, /nonnegative|matching labels/);
+  }
+});

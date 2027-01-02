@@ -1,3 +1,7 @@
+import {colorRamp, palettes} from '../public/app/thinking.js';
+import { buildCharts } from './build-charts.mjs';
+import { buildGlanceTiles } from './build-glance-tiles.mjs';
+import { buildThinkingTiles } from './build-thinking-tiles.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,6 +99,8 @@ body.night.neutral .face { background: linear-gradient(145deg, #161f35, #0b1120)
   font-size: clamp(10px, 5.5vmin, 17px); font-weight: 600; opacity: 0.85;
   overflow: hidden; white-space: nowrap;
 }
+.foot > span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.foot > span:last-child { flex-shrink: 0; }
 @media (max-width: 215px) and (max-height: 185px) {
   .face { padding: 8px 10px; gap: 4px; }
   .pill, .foot, .top .eyebrow:nth-child(2) { display: none !important; }
@@ -158,45 +164,70 @@ function setText(id, val) {
   if (el) el.textContent = val === undefined || val === null ? '' : String(val);
 }
 function startAutoScroll() {
-  const vBoxes = document.querySelectorAll('.mid, .scroll-body, .face.back');
-  vBoxes.forEach((box) => {
-    let dir = 1, pause = 18;
-    setInterval(() => {
-      const max = box.scrollHeight - box.clientHeight;
-      if (max <= 4) return;
-      if (pause > 0) { pause--; return; }
-      const next = box.scrollTop + dir * 1.1;
-      if (next >= max) { box.scrollTop = max; dir = -1; pause = 22; }
-      else if (next <= 0) { box.scrollTop = 0; dir = 1; pause = 26; }
-      else { box.scrollTop = next; }
-    }, 45);
-  });
-  // Horizontal auto-scroll ONLY for wide list rows (never split headers/eyebrows!)
-  const hState = new WeakMap();
-  setInterval(() => {
-    document.querySelectorAll('.row span:first-child').forEach((el) => {
-      const max = el.scrollWidth - el.clientWidth;
-      if (max <= 4) return;
-      let st = hState.get(el);
-      if (!st) {
-        st = { dir: 1, pause: 26 };
-        hState.set(el, st);
-        el.style.overflowX = 'auto';
-        el.style.scrollbarWidth = 'none';
-        el.style.textOverflow = 'clip';
+  // Measure on changes only. A tile with no overflow needs no scroll timer.
+  const selector = '.mid, .scroll-body, .face.back, .row span:first-child';
+  const states = new WeakMap();
+  let moving = [], timer, pending;
+  function tick() {
+    for (const { el, prop, max, state } of moving) {
+      if (state.pause > 0) { state.pause--; continue; }
+      state.pos = Math.min(max, Math.max(0, state.pos + state.dir * 1.1));
+      el[prop] = state.pos;
+      if (!state.pos || state.pos >= max) {
+        state.dir = state.pos ? -1 : 1;
+        state.pause = 26;
       }
-      if (st.pause > 0) { st.pause--; return; }
-      const next = el.scrollLeft + st.dir * 1.05;
-      if (next >= max) { el.scrollLeft = max; st.dir = -1; st.pause = 28; }
-      else if (next <= 0) { el.scrollLeft = 0; st.dir = 1; st.pause = 32; }
-      else { el.scrollLeft = next; }
-    });
-  }, 45);
+    }
+  }
+  function measure() {
+    pending = null;
+    moving = [];
+    if (!document.hidden) {
+      for (const el of document.querySelectorAll(selector)) {
+        const row = el.matches('.row span:first-child');
+        const max = row ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
+        if (max <= 4) continue;
+        const state = states.get(el) || { pos: 0, dir: 1, pause: 22 };
+        states.set(el, state);
+        moving.push({ el, prop: row ? 'scrollLeft' : 'scrollTop', max, state });
+      }
+    }
+    if (moving.length && !timer) timer = setInterval(tick, 45);
+    if (!moving.length && timer) { clearInterval(timer); timer = null; }
+  }
+  function schedule() {
+    if (!pending) pending = requestAnimationFrame(measure);
+  }
+  if (!document.querySelector(selector)) return;
+  new MutationObserver(schedule).observe(document.body, { childList:true, subtree:true, characterData:true });
+  window.addEventListener('resize', schedule);
+  document.addEventListener('visibilitychange', measure);
+  document.addEventListener('load', schedule, true);
+  measure();
 }
 setTimeout(startAutoScroll, 500);
 `;
 
 function tileArtifact({ slug, name, description, tags, dataKeys, defaultData, bgDark, bgLight, neutral = false, html, extraCss = '', js }) {
+  if (tags.includes('thinking')) {
+    js = `function startThinkingMotion(start) {
+  if (!window.HERMES_DATA?.__standby) return start();
+  window.addEventListener('hermes:data', function resume(e) {
+    if (e.detail?.__standby) return;
+    window.removeEventListener('hermes:data', resume);
+    start();
+  });
+}
+let tune, tones;
+function configureThinking(d) {
+  tune = d?.tuning || {};
+  tones = (${colorRamp.toString()})(d, ${JSON.stringify(palettes)});
+  applyTheme(d);
+}
+configureThinking(window.HERMES_DATA);
+window.addEventListener('hermes:data', e => configureThinking(e.detail));
+` + js;
+  }
   const colorCss = neutral
     ? ''
     : `:root { --bg-dark: ${bgDark}; --bg-light: ${bgLight || bgDark}; }`;
@@ -1298,11 +1329,11 @@ window.addEventListener('hermes:data', e => render(e.detail || {}));
   }),
   tileArtifact({
     slug: 'auto-map-tile',
-    name: 'Auto-Geocoded OpenStreetMap Live Tile',
-    description: 'Zero-effort OpenStreetMap Live Tile! Just pass `{ address: "Mall of America, MN" }` or `{ lat, lon, title }` — server auto-geocodes via Nominatim and renders crisp OpenStreetMap map tiles with a glowing pin marker!',
-    tags: ['auto', 'map', 'location', 'osm'],
-    dataKeys: ['address', 'lat', 'lon', 'zoom', 'title'],
-    defaultData: { address: '', title: 'Map', zoom: 14 },
+    name: 'Auto-Geocoded Map Live Tile',
+    description: 'Zero-effort Map Live Tile! Just pass `{ address: "Mall of America, MN" }` or `{ lat, lon, title, style?: "street"|"topo"|"satellite"|"dark" }` — server auto-geocodes via Nominatim and renders crisp ArcGIS basemap tiles with a glowing pin marker!',
+    tags: ['auto', 'map', 'location', 'osm', 'satellite'],
+    dataKeys: ['address', 'lat', 'lon', 'zoom', 'title', 'style'],
+    defaultData: { address: '', title: 'Map', zoom: 14, style: 'street' },
     bgDark: 'linear-gradient(135deg, #0f172a, #1e293b)',
     extraCss: `.map-grid{position:absolute;inset:0;overflow:hidden;background:#0f172a}.map-tile{position:absolute;width:256px;height:256px;image-rendering:auto}.pin{position:absolute;left:50%;top:44%;transform:translate(-50%,-85%);font-size:clamp(20px,12vmin,44px);filter:drop-shadow(0 4px 10px rgba(0,0,0,.7));z-index:3}@media (max-width:260px),(max-height:220px){#addr{display:none}}`,
     html: `<div class="tile"><div class="map-grid" id="grid"></div><div class="pin">📍</div><div class="photo-scrim"></div>
@@ -1311,10 +1342,17 @@ window.addEventListener('hermes:data', e => render(e.detail || {}));
       </div>
     </div>`,
     js: `
-function renderMap(lat, lon, z) {
+const MAP_LAYERS = {
+  street: 'World_Street_Map',
+  topo: 'World_Topo_Map',
+  satellite: 'World_Imagery',
+  dark: 'Canvas/World_Dark_Gray_Base',
+};
+function renderMap(lat, lon, z, style) {
   const grid = document.getElementById('grid');
   grid.innerHTML = '';
   const zoom = Math.min(18, Math.max(3, Number(z) || 14));
+  const layer = MAP_LAYERS[String(style || 'street').toLowerCase()] || MAP_LAYERS.street;
   const n = Math.pow(2, zoom);
   const latRad = (lat * Math.PI) / 180;
   const xf = ((lon + 180) / 360) * n;
@@ -1322,14 +1360,16 @@ function renderMap(lat, lon, z) {
   const cx = Math.floor(xf), cy = Math.floor(yf);
   const offX = (xf - cx) * 256, offY = (yf - cy) * 256;
   const w = window.innerWidth || 320, h = window.innerHeight || 240;
-  for (let dx = -2; dx <= 2; dx++) {
-    for (let dy = -2; dy <= 2; dy++) {
+  const rx = Math.min(4, Math.max(1, Math.ceil(w / 512) + 1));
+  const ry = Math.min(3, Math.max(1, Math.ceil(h / 512) + 1));
+  for (let dx = -rx; dx <= rx; dx++) {
+    for (let dy = -ry; dy <= ry; dy++) {
       const tx = ((cx + dx) % n + n) % n;
       const ty = cy + dy;
       if (ty < 0 || ty >= n) continue;
       const im = document.createElement('img');
       im.className = 'map-tile';
-      im.src = 'https://tile.openstreetmap.org/' + zoom + '/' + tx + '/' + ty + '.png';
+      im.src = 'https://server.arcgisonline.com/ArcGIS/rest/services/' + layer + '/MapServer/tile/' + zoom + '/' + ty + '/' + tx;
       im.style.left = Math.round(w / 2 - offX + dx * 256) + 'px';
       im.style.top = Math.round(h / 2 - offY + dy * 256) + 'px';
       grid.appendChild(im);
@@ -1344,13 +1384,13 @@ function render(raw) {
   setText('addr', d.address || '');
   const lat = Number(d.lat), lon = Number(d.lon);
   if (Number.isFinite(lat) && Number.isFinite(lon)) {
-    lastCoords = { lat, lon, zoom: d.zoom || 14 };
-    renderMap(lat, lon, lastCoords.zoom);
+    lastCoords = { lat, lon, zoom: d.zoom || 14, style: d.style || 'street' };
+    renderMap(lat, lon, lastCoords.zoom, lastCoords.style);
   }
 }
 render(window.HERMES_DATA || {});
 window.addEventListener('hermes:data', e => render(e.detail || {}));
-window.addEventListener('resize', () => { if (lastCoords) renderMap(lastCoords.lat, lastCoords.lon, lastCoords.zoom); });
+window.addEventListener('resize', () => { if (lastCoords) renderMap(lastCoords.lat, lastCoords.lon, lastCoords.zoom, lastCoords.style); });
 `,
   }),
   tileArtifact({
@@ -1379,7 +1419,7 @@ const ICONS = { sunny: '☀️', cloudy: '☁️', rain: '🌧️', snow: '❄�
 let ready = false;
 function render(raw) {
   applyTheme(raw);
-  const w = (raw && (raw.weatherCurrent || raw.weather)) || raw || {};
+  const w = raw?.weatherKey ? (raw[raw.weatherKey]?.current || {}) : (raw?.weatherCurrent || raw?.weather || raw || {});
   setText('loc', (w.location || raw?.location || 'Weather').split(',')[0]);
   setText('loc2', w.location || raw?.location || 'Weather');
   setText('ico', ICONS[w.condition] || '☁️');
@@ -1461,9 +1501,14 @@ setInterval(showOne, 6800);
     name: 'Auto-Search Movie, TV & Actor Live Tile',
     description: 'Zero-effort TMDB Live Tile! Pass `{ query: "Interstellar" }` or `{ person: "Keanu Reeves" }` — server fetches official backdrop/portrait art, year, rating, and peeks cleanly to the auto-scrolling synopsis/bio!',
     tags: ['auto', 'movie', 'tv', 'actor', 'tmdb'],
-    dataKeys: ['query', 'person', 'title', 'subtitle', 'overview', 'imageUrl'],
+    dataKeys: ['query', 'poster', 'person', 'title', 'subtitle', 'overview', 'imageUrl'],
     defaultData: {},
     bgDark: 'linear-gradient(135deg, #1e1b4b, #0f172a)',
+    extraCss: `.poster .photo-bg{object-fit:contain;object-position:left center;width:50%}
+.poster .photo-scrim{display:none}
+.poster .photo-fg{margin-left:50%;padding:4vmin!important;justify-content:center!important}
+.poster .big{font-size:clamp(14px,9vmin,54px);overflow-wrap:anywhere}
+.poster .sub{margin-top:3vmin}`,
     html: `<div class="tile"><div class="peek-track"><div class="peek-slides" id="slides">
       <div class="peek-pane"><img id="img" class="photo-bg" style="display:none"><div class="photo-scrim"></div>
         <div class="photo-fg" style="justify-content:flex-end">
@@ -1486,7 +1531,10 @@ function render(raw) {
   setText('sub', d.subtitle || '');
   setText('rt', d.rating || '');
   setText('ov', d.overview || '');
-  hasOv = Boolean(d.overview);
+  const slides = document.getElementById('slides');
+  slides.classList.toggle('poster', !!d.poster);
+  hasOv = Boolean(d.overview) && !d.poster;
+  if (!hasOv) slides.classList.remove('peeking');
   const im = document.getElementById('img');
   const u = safeUrl(d.imageUrl || '');
   if (u) { im.src = u; im.style.display = 'block'; } else { im.style.display = 'none'; }
@@ -1764,13 +1812,15 @@ function drawIssMap(lat, lon) {
   const cx = Math.floor(xf), cy = Math.floor(yf);
   const offX = (xf - cx) * 256, offY = (yf - cy) * 256;
   const w = window.innerWidth || 320, h = window.innerHeight || 240;
-  for (let dx = -2; dx <= 2; dx++) {
-    for (let dy = -2; dy <= 2; dy++) {
+  const rx = Math.min(4, Math.max(1, Math.ceil(w / 512) + 1));
+  const ry = Math.min(3, Math.max(1, Math.ceil(h / 512) + 1));
+  for (let dx = -rx; dx <= rx; dx++) {
+    for (let dy = -ry; dy <= ry; dy++) {
       const tx = ((cx + dx) % n + n) % n, ty = cy + dy;
       if (ty < 0 || ty >= n) continue;
       const im = document.createElement('img');
       im.className = 'map-tile';
-      im.src = 'https://tile.openstreetmap.org/' + zoom + '/' + tx + '/' + ty + '.png';
+      im.src = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + zoom + '/' + ty + '/' + tx;
       im.style.left = Math.round(w / 2 - offX + dx * 256) + 'px';
       im.style.top = Math.round(h / 2 - offY + dy * 256) + 'px';
       grid.appendChild(im);
@@ -1847,6 +1897,9 @@ const files = [
   ['10-live-tile-essentials.json', essentialTiles],
   ['11-oliver-mcp-live.json', buildOliverMcpTiles(tileArtifact)],
   ['12-zero-key-fun-live.json', buildZeroKeyFunTiles(tileArtifact)],
+  ['13-glance.json', buildGlanceTiles(tileArtifact)],
+  ['14-charts.json', buildCharts(tileArtifact)],
+  ['15-thinking.json', buildThinkingTiles(tileArtifact)],
 ];
 
 // Retire static/vaporwave/fake/redundant tiles so only genuinely dynamic, live, or interactive tiles remain!
@@ -1890,6 +1943,14 @@ for (const [name, rawList] of files) {
   // Syntax check every generated JS block before writing
   for (const item of list) {
     new Function(item.js);
+  }
+  const life = list.find(a => a.slug === 'live-cellular-automata');
+  if (life) {
+    // Client-side Conway's Game of Life fallback: pure aesthetic canvas, zero HUD/headings ever
+    const cleanHtml = '<div class="tile"><canvas class="ca-cv" id="cv"></canvas></div>';
+    const { css, js } = life;
+    fs.writeFileSync(path.join(SEED_DIR, '../public/app/life.js'),
+      '// Generated by build-live-tiles.mjs from live-cellular-automata (pure canvas, no HUD).\nexport default ' + JSON.stringify({ html: cleanHtml, css, js }, null, 2) + ';\n');
   }
   const dest = path.join(SEED_DIR, name);
   if (list.length === 0) {

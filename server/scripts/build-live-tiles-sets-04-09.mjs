@@ -300,6 +300,133 @@ window.addEventListener('hermes:data', e => render(e.detail || {}));
 `,
     }),
     tileArtifact({
+      slug: 'hermes-answer-tile',
+      name: 'Hermes Answer Summary Tile',
+      description: 'Direct text response Live Tile where Hermes displays a clean, TV-readable summary of its answer (headline, concise summary text, and optional key bullet points on 3D flip). Use for general questions, explanations, advice, how-tos, comparisons, calculations, pros/cons, or whenever a simple direct text summary of Hermes\'s spoken answer should appear on screen. Pass `{ title, summary, bullets?: [...], badge?, footer?, color? }`.',
+      tags: ['answer', 'summary', 'text', 'response', 'hermes', 'explanation', 'qa', 'notes'],
+      dataKeys: ['title', 'summary', 'bullets', 'badge', 'footer', 'color'],
+      defaultData: {
+        title: 'HERMES SUMMARY',
+        badge: 'ANSWER',
+        color: 'blue',
+      },
+      bgDark: 'linear-gradient(135deg, #0078d4, #004578)',
+      bgLight: 'linear-gradient(135deg, #0284c7, #0369a1)',
+      extraCss: `
+.ans-txt{font-weight:700;line-height:1.28;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.28);font-size:clamp(15px,8.2vmin,40px);white-space:pre-line;word-break:break-word}
+.ans-txt.med{font-size:clamp(13px,6.4vmin,30px);line-height:1.32;font-weight:600}
+.ans-txt.sm{font-size:clamp(11px,4.9vmin,22px);line-height:1.35;font-weight:600}
+.ans-b{display:flex;align-items:flex-start;gap:8px;padding:clamp(5px,2vmin,10px) clamp(8px,2.6vmin,14px);border-radius:6px;background:rgba(255,255,255,.13);font-size:clamp(11px,4.8vmin,21px);font-weight:600;line-height:1.28}
+.ans-dot{color:#7dd3fc;font-weight:900;flex-shrink:0}
+.ans-list{display:flex;flex-direction:column;gap:clamp(5px,2vmin,10px);width:100%}
+.ans-mid{justify-content:center;overflow-y:auto;scrollbar-width:none}
+.ans-mid::-webkit-scrollbar{display:none}
+`,
+      html: `<div class="tile"><div class="flip" id="flip">
+        <div class="face" id="f1">
+          <div class="top"><span class="eyebrow" id="ttl">HERMES</span><span class="pill" id="bdg">ANSWER</span></div>
+          <div class="mid ans-mid" id="front-mid"><div class="ans-txt" id="txt"></div><div class="ans-list" id="front-list" style="display:none"></div></div>
+          <div class="foot"><span id="ft1"></span><span id="pg1"></span></div>
+        </div>
+        <div class="face back" id="f2">
+          <div class="top"><span class="eyebrow" id="ttl2">KEY POINTS</span><span class="pill">TAKEAWAYS</span></div>
+          <div class="mid ans-mid"><div class="ans-list" id="back-list"></div></div>
+          <div class="foot"><span id="ft2"></span><span id="pg2">2 / 2</span></div>
+        </div>
+      </div></div>`,
+      js: `
+const GRADS = {
+  blue: ['linear-gradient(135deg,#0078d4,#004578)', 'linear-gradient(135deg,#0284c7,#0369a1)'],
+  teal: ['linear-gradient(135deg,#0f766e,#115e59)', 'linear-gradient(135deg,#14b8a6,#0f766e)'],
+  indigo: ['linear-gradient(135deg,#4338ca,#312e81)', 'linear-gradient(135deg,#6366f1,#4338ca)'],
+  violet: ['linear-gradient(135deg,#7c3aed,#4c1d95)', 'linear-gradient(135deg,#8b5cf6,#6d28d9)'],
+  emerald: ['linear-gradient(135deg,#059669,#064e3b)', 'linear-gradient(135deg,#10b981,#047857)'],
+  amber: ['linear-gradient(135deg,#d97706,#92400e)', 'linear-gradient(135deg,#f59e0b,#b45309)'],
+  crimson: ['linear-gradient(135deg,#be123c,#881337)', 'linear-gradient(135deg,#e11d48,#9f1239)'],
+  slate: ['linear-gradient(135deg,#334155,#0f172a)', 'linear-gradient(135deg,#475569,#1e293b)'],
+};
+let hasBack = false;
+function fillBullets(container, items) {
+  container.innerHTML = '';
+  items.slice(0, 6).forEach(item => {
+    const line = typeof item === 'string' ? item : String(item?.text || item?.label || item?.point || item?.title || '');
+    const clean = line.replace(/^[*•\\-\\s]+/, '').trim();
+    if (!clean) return;
+    const row = document.createElement('div');
+    row.className = 'ans-b';
+    const dot = document.createElement('span');
+    dot.className = 'ans-dot';
+    dot.textContent = '•';
+    const span = document.createElement('span');
+    span.textContent = clean;
+    row.append(dot, span);
+    container.appendChild(row);
+  });
+}
+function render(raw) {
+  applyTheme(raw);
+  const d = (raw && raw.answerSummary) || raw || {};
+  const col = String(d.color || d.accent || 'blue').toLowerCase();
+  const pair = GRADS[col] || GRADS.blue;
+  document.documentElement.style.setProperty('--bg-dark', pair[0]);
+  document.documentElement.style.setProperty('--bg-light', pair[1]);
+
+  const title = String(d.title || d.heading || d.topic || d.question || 'HERMES SUMMARY').trim();
+  const badge = String(d.badge || d.eyebrow || d.tag || 'ANSWER').trim();
+  const summary = String(d.summary || d.answer || d.text || d.body || d.content || d.response || '').trim();
+  const rawBullets = d.bullets || d.points || d.highlights || d.items || [];
+  const bullets = Array.isArray(rawBullets)
+    ? rawBullets.map(x => (typeof x === 'string' ? x : String(x?.text || x?.label || x?.point || x?.title || ''))).map(s => s.trim()).filter(Boolean)
+    : [];
+  const footer = String(d.footer || d.source || d.note || '').trim();
+
+  setText('ttl', title.slice(0, 48));
+  setText('ttl2', title.slice(0, 48));
+  setText('bdg', badge.slice(0, 20));
+  setText('ft1', footer.slice(0, 44));
+  setText('ft2', footer.slice(0, 44));
+
+  const txtEl = document.getElementById('txt');
+  const frontList = document.getElementById('front-list');
+  const backList = document.getElementById('back-list');
+  const flipEl = document.getElementById('flip');
+
+  if (summary) {
+    txtEl.style.display = 'block';
+    frontList.style.display = 'none';
+    txtEl.textContent = summary;
+    txtEl.className = 'ans-txt' + (summary.length > 210 ? ' sm' : summary.length > 90 ? ' med' : '');
+    if (bullets.length > 0) {
+      fillBullets(backList, bullets);
+      hasBack = backList.children.length > 0;
+    } else {
+      backList.innerHTML = '';
+      hasBack = false;
+    }
+  } else if (bullets.length > 0) {
+    txtEl.style.display = 'none';
+    frontList.style.display = 'flex';
+    fillBullets(frontList, bullets);
+    backList.innerHTML = '';
+    hasBack = false;
+  } else {
+    txtEl.style.display = 'block';
+    frontList.style.display = 'none';
+    txtEl.className = 'ans-txt med';
+    txtEl.textContent = 'Ask Hermes any question to display a clear, TV-readable summary of the answer right here.';
+    backList.innerHTML = '';
+    hasBack = false;
+  }
+
+  setText('pg1', hasBack ? '1 / 2' : '');
+  if (!hasBack && flipEl) flipEl.classList.remove('flipped');
+}
+render(window.HERMES_DATA || {});
+window.addEventListener('hermes:data', e => render(e.detail || {}));
+setInterval(() => { if (hasBack) document.getElementById('flip').classList.toggle('flipped'); }, 9500);
+`,
+    }),
+    tileArtifact({
       slug: 'hermes-task-pipeline',
       name: 'Task Pipeline Live Tile',
       description: 'Clean Windows Live Tile for multi-step agent tasks. Expects dataKey "pipeline": { name, status, percent, steps: [{ label, done }] }.',
@@ -995,46 +1122,130 @@ render(window.HERMES_DATA || {}); window.addEventListener('hermes:data', e => re
     tileArtifact({
       slug: 'flashcard-study-deck',
       name: 'Flashcard Flip Live Tile',
-      description: '3D-flipping Flashcard Study Live Tile! Front shows term/prompt; flips smoothly to definition/answer. Expects dataKey "flashcardDeck": { topic, front, back, flipped }.',
+      description: '3D-flipping multi-card Flashcard Study Deck Live Tile! Cycles smoothly through a deck of front/back cards. Accepts `{ topic, cards: [{ front, back }, ...] }`, `{ topic, flashcardDeck: [{ front, back }, ...] }`, or `{ flashcardDeck: { topic, cards: [...] } }`.',
       tags: ['flashcard', 'study', 'learning'],
-      dataKeys: ['flashcardDeck'],
-      defaultData: { flashcardDeck: { topic: 'FLASHCARD', front: 'Hemocyanin', back: 'Copper-based protein that turns octopus blood bright blue and transports oxygen in freezing deep-sea water.' } },
+      dataKeys: ['topic', 'cards', 'flashcardDeck'],
+      defaultData: {
+        topic: 'OCEANS',
+        cards: [
+          { front: 'Hemocyanin', back: 'Copper-based protein that turns octopus blood bright blue and carries oxygen in cold deep-sea water.' },
+          { front: 'Mariana Trench', back: 'Deepest oceanic trench on Earth, reaching nearly 36,000 feet (10,984 m) at Challenger Deep.' },
+          { front: 'Bioluminescence', back: 'Light produced by marine organisms through a luciferin-luciferase chemical reaction.' },
+        ],
+      },
       bgDark: 'linear-gradient(135deg, #0078d4, #004e8c)',
       bgLight: 'linear-gradient(135deg, #0ea5e9, #0284c7)',
+      extraCss: `.fc-txt{font-weight:800;line-height:1.22;letter-spacing:-0.015em;font-size:clamp(14px,11.5vmin,44px)}.fc-txt.med{font-size:clamp(12px,8vmin,30px);font-weight:700;line-height:1.26}.fc-txt.sm{font-size:clamp(10px,6vmin,22px);font-weight:600;line-height:1.32}.fc-back{font-weight:700;line-height:1.3;color:#fff;font-size:clamp(12px,8.5vmin,32px)}.fc-back.med{font-size:clamp(11px,6.8vmin,24px)}.fc-back.sm{font-size:clamp(10px,5.6vmin,20px)}`,
       html: `<div class="tile"><div class="flip" id="flip">
         <div class="face">
-          <div class="top"><span class="eyebrow" id="tp">FLASHCARD</span></div>
-          <div class="mid" style="justify-content:center"><div class="big" id="fr" style="font-size:clamp(16px,13vmin,48px)"></div></div>
+          <div class="top"><span class="eyebrow" id="tp">FLASHCARD</span><span class="eyebrow" id="idx"></span></div>
+          <div class="mid" style="justify-content:center"><div class="fc-txt" id="fr"></div></div>
+          <div class="foot"><span id="tag">QUESTION</span><span id="cnt"></span></div>
         </div>
-        <div class="face back">
-          <div class="top"><span class="eyebrow" id="tp2">ANSWER</span></div>
-          <div class="mid"><div class="sub" id="bk" style="color:#fff"></div></div>
+        <div class="face back" style="background:linear-gradient(135deg,#005a9e,#00345c)">
+          <div class="top"><span class="eyebrow" id="tp2">ANSWER</span><span class="eyebrow" id="idx2"></span></div>
+          <div class="mid" style="justify-content:center"><div class="fc-back" id="bk"></div></div>
+          <div class="foot"><span>ANSWER</span><span id="cnt2"></span></div>
         </div>
       </div></div>`,
       js: `
-let manualFlip = null;
+let cards = [], pos = 0, flipped = false, manualFlip = null, lastSig = '', topicLabel = 'FLASHCARD';
 function pickTxt(v) {
   if (v === null || v === undefined) return '';
-  if (typeof v === 'object') return String(v.text || v.term || v.title || v.answer || v.definition || '');
-  return String(v);
+  if (typeof v === 'object') return String(v.text || v.term || v.title || v.front || v.question || v.answer || v.definition || v.back || '').trim();
+  return String(v).trim();
 }
-function render(raw){
-  applyTheme(raw);
-  const d = (raw && raw.flashcardDeck) || raw || {};
-  const card = Array.isArray(d.cards) && d.cards[0] ? d.cards[0] : d;
-  const frontTxt = pickTxt(card.front || d.front) || 'Hemocyanin';
-  const backTxt = pickTxt(card.back || d.back) || 'Copper-based protein that turns octopus blood bright blue.';
-  setText('tp', pickTxt(d.topic || d.deckName) || 'FLASHCARD');
-  setText('tp2', frontTxt || 'ANSWER');
-  setText('fr', frontTxt);
-  setText('bk', backTxt);
-  if (typeof d.flipped === 'boolean') {
-    manualFlip = d.flipped;
-    document.getElementById('flip').classList.toggle('flipped', d.flipped);
+function normalizeCard(c) {
+  if (!c || typeof c !== 'object') return null;
+  const front = pickTxt(c.front ?? c.question ?? c.q ?? c.term ?? c.prompt ?? c.word ?? c.title);
+  const back = pickTxt(c.back ?? c.answer ?? c.a ?? c.definition ?? c.def ?? c.response ?? c.explanation ?? c.detail);
+  if (!front && !back) return null;
+  return { front: front || 'Flashcard', back: back || front || '' };
+}
+function extractDeck(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const fd = r.flashcardDeck;
+  const obj = fd && typeof fd === 'object' && !Array.isArray(fd) ? fd : r;
+  const topic = pickTxt(r.topic || r.deckName || r.title || obj.topic || obj.deckName || obj.title) || 'FLASHCARD';
+  let list = [];
+  if (Array.isArray(fd)) list = fd;
+  else if (Array.isArray(obj.cards)) list = obj.cards;
+  else if (Array.isArray(obj.items)) list = obj.items;
+  else if (Array.isArray(obj.deck)) list = obj.deck;
+  else if (Array.isArray(r.cards)) list = r.cards;
+  else if (Array.isArray(r.items)) list = r.items;
+  else if (Array.isArray(r.deck)) list = r.deck;
+  let norm = list.map(normalizeCard).filter(Boolean);
+  if (!norm.length) {
+    const single = normalizeCard(obj) || normalizeCard(r);
+    if (single) norm = [single];
   }
+  const manual = typeof obj.flipped === 'boolean' ? obj.flipped : (typeof r.flipped === 'boolean' ? r.flipped : null);
+  return { topic, cards: norm, manual };
 }
-render(window.HERMES_DATA || {}); window.addEventListener('hermes:data', e => render(e.detail || {}));
-setInterval(() => { if (manualFlip === null) document.getElementById('flip').classList.toggle('flipped'); }, 7000);
+function fitText(id, base, text) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const s = String(text || '');
+  el.textContent = s;
+  el.className = base + (s.length > 110 ? ' sm' : s.length > 42 ? ' med' : '');
+}
+function paint() {
+  setText('tp', topicLabel);
+  if (!cards.length) {
+    setText('idx', ''); setText('idx2', ''); setText('cnt', ''); setText('cnt2', '');
+    setText('tp2', 'ANSWER');
+    fitText('fr', 'fc-txt', 'No flashcards loaded');
+    fitText('bk', 'fc-back', 'Pass a topic and cards array to study.');
+    return;
+  }
+  const c = cards[pos % cards.length];
+  const progress = cards.length > 1 ? ((pos % cards.length) + 1) + ' / ' + cards.length : '';
+  setText('idx', progress);
+  setText('idx2', progress);
+  setText('cnt', cards.length > 1 ? 'DECK' : '');
+  setText('cnt2', cards.length > 1 ? 'DECK' : '');
+  setText('tp2', topicLabel);
+  fitText('fr', 'fc-txt', c.front);
+  fitText('bk', 'fc-back', c.back);
+}
+function render(raw) {
+  applyTheme(raw);
+  const deck = extractDeck(raw);
+  topicLabel = deck.topic;
+  const sig = JSON.stringify({ topic: deck.topic, cards: deck.cards });
+  if (sig !== lastSig) {
+    lastSig = sig;
+    cards = deck.cards;
+    pos = 0;
+    flipped = deck.manual === true;
+    document.getElementById('flip').classList.toggle('flipped', flipped);
+  }
+  if (deck.manual !== null) {
+    manualFlip = deck.manual;
+    flipped = deck.manual;
+    document.getElementById('flip').classList.toggle('flipped', flipped);
+  } else {
+    manualFlip = null;
+  }
+  paint();
+}
+render(window.HERMES_DATA || {});
+window.addEventListener('hermes:data', e => render(e.detail || {}));
+setInterval(() => {
+  if (manualFlip !== null || !cards.length) return;
+  const fl = document.getElementById('flip');
+  if (!flipped) {
+    flipped = true;
+    fl.classList.add('flipped');
+  } else {
+    flipped = false;
+    fl.classList.remove('flipped');
+    if (cards.length > 1) {
+      setTimeout(() => { if (manualFlip === null && !flipped) { pos = (pos + 1) % cards.length; paint(); } }, 450);
+    }
+  }
+}, 7000);
 `,
     }),
     tileArtifact({
@@ -1096,40 +1307,123 @@ render(window.HERMES_DATA || {}); window.addEventListener('hermes:data', e => re
     tileArtifact({
       slug: 'jeopardy-trivia-grid',
       name: 'Jeopardy Board Live Tile',
-      description: 'Clean high-contrast Jeopardy Category & Clue Live Tile! Expects dataKey "jeopardyBoard": { categories: [], activeClue: { value, clue, answer, revealed } }.',
+      description: 'Multi-clue Jeopardy! Live Tile cycling through multiple question/answer pairs with automatic 3D answer reveal. Pass `{ topic, count? }` for real vector-store clues, or `{ jeopardyBoard: { categories, clues: [{ category, value, clue, answer }] } }`.',
       tags: ['jeopardy', 'game', 'trivia'],
-      dataKeys: ['jeopardyBoard'],
-      defaultData: { jeopardyBoard: { categories: ['SPACE', 'SCIENCE', 'MOVIES'], activeClue: { value: '$400', clue: 'This planet has a hexagonal storm at its north pole.', answer: 'What is Saturn?' } } },
-      bgDark: 'linear-gradient(135deg, #1d4ed8, #172554)',
-      bgLight: 'linear-gradient(135deg, #2563eb, #1e40af)',
+      dataKeys: ['topic', 'count', 'clues', 'jeopardyBoard'],
+      defaultData: {
+        jeopardyBoard: {
+          categories: ['SPACE', 'SCIENCE', 'HISTORY', 'MOVIES'],
+          clues: [
+            { category: 'SPACE', value: '$400', clue: 'This planet has a giant hexagonal jet-stream storm at its north pole.', answer: 'What is Saturn?' },
+            { category: 'SCIENCE', value: '$600', clue: 'At atomic number 79, this malleable metal has the chemical symbol Au.', answer: 'What is gold?' },
+            { category: 'HISTORY', value: '$800', clue: 'Completed in 1869, this Egyptian waterway connected the Mediterranean and Red Seas.', answer: 'What is the Suez Canal?' },
+            { category: 'MOVIES', value: '$1000', clue: 'Denis Villeneuve directed this 2016 sci-fi film in which a linguist deciphers heptapod writing.', answer: 'What is Arrival?' },
+          ],
+        },
+      },
+      bgDark: 'linear-gradient(135deg, #0b18c8, #050a6e)',
+      bgLight: 'linear-gradient(135deg, #1d4ed8, #1e40af)',
+      extraCss: `.jval{color:#fde047;font-weight:900;letter-spacing:.04em}.jclue{font-family:Georgia,"Times New Roman",serif;font-weight:700;text-transform:uppercase;letter-spacing:.02em;text-shadow:0 2px 6px rgba(0,0,0,.55);line-height:1.26;font-size:clamp(11px,8.2vmin,28px)}.jclue.med{font-size:clamp(10px,6.6vmin,22px)}.jclue.sm{font-size:clamp(9px,5.4vmin,18px)}.jans{color:#fde047;font-weight:900;font-size:clamp(14px,12vmin,42px);line-height:1.15;text-shadow:0 2px 8px rgba(0,0,0,.45)}.jans.med{font-size:clamp(12px,8.5vmin,30px)}.jans.sm{font-size:clamp(11px,6.6vmin,22px)}`,
       html: `<div class="tile"><div class="flip" id="flip">
         <div class="face">
-          <div class="top"><span class="eyebrow">JEOPARDY</span><span class="eyebrow" id="val" style="color:#fde047">$400</span></div>
-          <div class="mid" style="justify-content:center"><div class="big" id="clue"></div></div>
-          <div class="foot"><span id="cats"></span></div>
+          <div class="top"><span class="eyebrow" id="cat">JEOPARDY!</span><span class="eyebrow jval" id="val">$400</span></div>
+          <div class="mid" style="justify-content:center"><div class="jclue" id="clue"></div></div>
+          <div class="foot"><span id="cats"></span><span id="idx"></span></div>
         </div>
-        <div class="face back">
-          <div class="top"><span class="eyebrow" style="color:#fde047">RESPONSE</span></div>
-          <div class="mid" style="justify-content:center"><div class="big" id="ans" style="color:#fde047"></div></div>
+        <div class="face back" style="background:linear-gradient(135deg,#04088a,#030552)">
+          <div class="top"><span class="eyebrow jval" id="cat2">RESPONSE</span><span class="eyebrow jval" id="val2"></span></div>
+          <div class="mid" style="justify-content:center"><div class="jans" id="ans"></div></div>
+          <div class="foot"><span id="dd"></span><span id="idx2"></span></div>
         </div>
       </div></div>`,
       js: `
-let rev = null;
-function render(raw){
+let clues = [], categories = [], pos = 0, flipped = false, manual = null, lastSig = '';
+function fitClass(el, base, text) {
+  if (!el) return;
+  const s = String(text || '');
+  el.textContent = s;
+  el.className = base + (s.length > 130 ? ' sm' : s.length > 65 ? ' med' : '');
+}
+function normClue(c, fallbackCat) {
+  if (!c || typeof c !== 'object') return null;
+  const clue = String(c.clue || c.question || '').trim();
+  const answer = String(c.answer || c.response || '').trim();
+  if (!clue) return null;
+  const rawVal = c.value;
+  const val = typeof rawVal === 'string' && rawVal.startsWith('$') ? rawVal : ('$' + (Number(rawVal) || 400));
+  return {
+    category: String(c.category || fallbackCat || 'JEOPARDY!').toUpperCase(),
+    value: val,
+    clue,
+    answer,
+    dailyDouble: Boolean(c.dailyDouble),
+    revealed: typeof c.revealed === 'boolean' ? c.revealed : null,
+  };
+}
+function paint() {
+  if (!clues.length) {
+    setText('cat', 'JEOPARDY!'); setText('val', '$400');
+    fitClass(document.getElementById('clue'), 'jclue', 'Pick a category and dollar amount!');
+    setText('ans', ''); setText('idx', ''); setText('idx2', '');
+    return;
+  }
+  const c = clues[pos % clues.length];
+  const idxText = clues.length > 1 ? ((pos % clues.length) + 1) + ' / ' + clues.length : '';
+  setText('cat', c.category || 'JEOPARDY!');
+  setText('cat2', c.category || 'RESPONSE');
+  setText('val', c.value || '$400');
+  setText('val2', c.value || '$400');
+  fitClass(document.getElementById('clue'), 'jclue', c.clue);
+  fitClass(document.getElementById('ans'), 'jans', manual === false ? '' : c.answer);
+  setText('cats', categories.slice(0, 3).join(' · '));
+  setText('idx', idxText);
+  setText('idx2', idxText);
+  setText('dd', c.dailyDouble ? 'DAILY DOUBLE' : '');
+}
+function render(raw) {
   applyTheme(raw);
   const d = (raw && raw.jeopardyBoard) || raw || {};
-  const c = d.activeClue || {};
-  setText('val', c.value || '$400');
-  setText('clue', c.clue || 'Pick a category and dollar amount!');
-  setText('ans', c.answer || '');
-  setText('cats', Array.isArray(d.categories) ? d.categories.slice(0, 4).join(' · ') : '');
-  if (typeof c.revealed === 'boolean') {
-    rev = c.revealed;
-    document.getElementById('flip').classList.toggle('flipped', rev);
+  categories = Array.isArray(d.categories) ? d.categories.map(String) : [];
+  const rawList = Array.isArray(d.clues) && d.clues.length
+    ? d.clues
+    : (Array.isArray(raw && raw.clues) && raw.clues.length ? raw.clues : (d.activeClue ? [d.activeClue] : []));
+  const list = rawList.map(c => normClue(c, categories[0])).filter(Boolean);
+  const hold = (raw && raw.waitForGuess === true) || d.waitForGuess === true;
+  const revFlag = hold
+    ? Boolean((raw && raw.revealed === true) || d.revealed === true || list[0]?.revealed === true)
+    : (typeof d.activeClue?.revealed === 'boolean' && list.length === 1 ? d.activeClue.revealed : null);
+  const sig = JSON.stringify({ list, categories });
+  if (sig !== lastSig) {
+    lastSig = sig;
+    clues = list;
+    pos = 0;
+    flipped = revFlag === true;
+    document.getElementById('flip').classList.toggle('flipped', flipped);
   }
+  manual = revFlag;
+  if (revFlag !== null) {
+    flipped = revFlag;
+    document.getElementById('flip').classList.toggle('flipped', flipped);
+  }
+  paint();
 }
-render(window.HERMES_DATA || {}); window.addEventListener('hermes:data', e => render(e.detail || {}));
-setInterval(() => { if (rev === null && document.getElementById('ans').textContent) document.getElementById('flip').classList.toggle('flipped'); }, 7500);
+render(window.HERMES_DATA || {});
+window.addEventListener('hermes:data', e => render(e.detail || {}));
+setInterval(() => {
+  if (manual !== null || !clues.length) return;
+  const fl = document.getElementById('flip');
+  if (!flipped) {
+    if (!clues[pos % clues.length]?.answer) return;
+    flipped = true;
+    fl.classList.add('flipped');
+  } else {
+    flipped = false;
+    fl.classList.remove('flipped');
+    if (clues.length > 1) {
+      setTimeout(() => { if (manual === null && !flipped) { pos = (pos + 1) % clues.length; paint(); } }, 450);
+    }
+  }
+}, 7500);
 `,
     }),
   ];

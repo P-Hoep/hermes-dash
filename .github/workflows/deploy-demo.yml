@@ -7,6 +7,7 @@ on:
       - 'server/public/**'
       - 'server/seed-artifacts/**'
       - 'server/scripts/build-demo-site.mjs'
+      - 'docs/screenshots/**'
       - 'BOT_INSTALL_GUIDE.md'
       - '.github/workflows/deploy-demo.yml'
   workflow_dispatch:

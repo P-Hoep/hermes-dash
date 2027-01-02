@@ -1,7 +1,9 @@
 name: hermes-display-director
-version: 1.0.0
-description: "Spawns an async background display-director thread after every voice response to update the shared multi-panel Hermes Display TV dashboard with zero voice latency."
+version: 1.2.0
+description: "Ranks display tiles during the voice turn and fills each reserved slot in parallel via per-tile subagents after the reply."
 author: "Hermes Display"
 provides_hooks:
+  - pre_tool_call
+  - pre_llm_call
   - post_tool_call
   - post_llm_call
