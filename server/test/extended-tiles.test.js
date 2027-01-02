@@ -28,7 +28,6 @@ const NEW_SLUGS = [
   'auto-github-repo-tile',
   'mcp-jackett-search-tile',
   'mcp-docker-logs-tile',
-  'live-ascii-clock-tile',
   'auto-multi-photo-tile',
 ];
 
@@ -42,8 +41,8 @@ function loadAllArtifacts() {
   return map;
 }
 
-describe('15 Extended Library Live Tiles', () => {
-  it('all 15 slugs exist in seed-artifacts with valid loading labels and passthrough resolvers', async () => {
+describe('Extended Library Live Tiles', () => {
+  it('all extended slugs exist in seed-artifacts with valid loading labels and passthrough resolvers', async () => {
     const map = loadAllArtifacts();
     for (const slug of NEW_SLUGS) {
       assert.ok(map.has(slug), `Missing seed artifact: ${slug}`);

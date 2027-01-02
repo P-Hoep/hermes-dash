@@ -675,7 +675,7 @@ const DEMO_SCENES = [
       },
     ],
   },
-  // 11) Decision Boards, Timelines, Checklists, ASCII Table & ASCII Clock (6x4)
+  // 11) Decision Boards, Timelines, Checklists, ASCII Table (6x4)
   {
     id: 'demo_extended_structured',
     title: 'Comparisons, Timelines, Pros & Cons, Checklists & Terminal Tools (6×4)',
@@ -759,7 +759,7 @@ const DEMO_SCENES = [
       {
         slot: 'table',
         colSpan: 2,
-        rowSpan: 1,
+        rowSpan: 2,
         slug: 'ascii-table-tile',
         data: {
           title: 'HOMELAB CLUSTER',
@@ -770,13 +770,6 @@ const DEMO_SCENES = [
             ['google-tv', '11%', '3G', 'Office Display'],
           ],
         },
-      },
-      {
-        slot: 'aclock',
-        colSpan: 2,
-        rowSpan: 1,
-        slug: 'live-ascii-clock-tile',
-        data: { label: 'HERMES TERMINAL TIME', timezone: 'America/Chicago', showSeconds: true, hour24: false },
       },
       {
         slot: 'joke',
@@ -1190,8 +1183,8 @@ fs.writeFileSync(path.join(DEMO_DIR, 'agents.html'), agentsHtml, 'utf8');
 const SHOT_CAPTIONS = {
   'multi-photo-showcase.jpg': ['Auto Multi-Photo Storyboard & 2×2 Captioned Collage', 'Queries the photo API with multiple distinct search terms and pairs each photo with its own title & caption in carousel or grid mode.'],
   'extended-live-data.jpg': ['Zero-Key Live APIs & Homelab MCP (6×4)', 'Live captures of Art Museum, OpenSky Flight Radar, Open-Meteo AQI, Country Snapshot, GitHub Repo, Hacker News, Docker Logs MCP, and Jackett Search MCP.'],
-  'extended-structured-tools.jpg': ['Comparisons, Timelines, Pros/Cons, Checklists & Terminal Tools', 'Side-by-side comparison, milestone timeline, pros & cons matrix, checklist itinerary, monospace ASCII table, live ASCII clock, JokeAPI, and Jackett indexers.'],
-  'extended-crt-amber.jpg': ['New Library Tiles in AsciiFin Amber CRT Mode', 'Client-side AsciiFin Amber CRT theme automatically styling all new decision, timeline, checklist, table, ASCII clock, joke, and Jackett tiles.'],
+  'extended-structured-tools.jpg': ['Comparisons, Timelines, Pros/Cons, Checklists & Terminal Tools', 'Side-by-side comparison, milestone timeline, pros & cons matrix, checklist itinerary, monospace ASCII table, JokeAPI, and Jackett indexers.'],
+  'extended-crt-amber.jpg': ['New Library Tiles in AsciiFin Amber CRT Mode', 'Client-side AsciiFin Amber CRT theme automatically styling all new decision, timeline, checklist, table, joke, and Jackett tiles.'],
   'thinking-animations-16.jpg': ['16 Thinking Animations', 'Conway, psychedelic pixels, paper tunnel, warp flight, pixel Julia, switchboard, and every other animated thinking scene.'],
   'glance-charts.jpg': ['Glance Utilities & Charts', 'Analog/world clocks, calendar, week progress, plus line, bar, donut, and area charts.'],
   'travel-reference.jpg': ['Itinerary, Recipe, Flashcards & Reference', 'Hermes answer, recipe steps, study deck, Wikipedia card, and dictionary word tiles.'],

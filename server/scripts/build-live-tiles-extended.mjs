@@ -3,7 +3,7 @@
 //   checklist-itinerary-tile, pros-cons-matrix-tile, ascii-table-tile
 // Zero-Key Auto Data: auto-joke-tile, auto-aqi-pollen-tile, auto-flight-radar-tile,
 //   auto-art-museum-tile, auto-hackernews-tile, auto-country-tile, auto-github-repo-tile
-// Terminal Ambient: live-ascii-clock-tile
+// Photo galleries: auto-multi-photo-tile
 
 export function buildExtendedLibraryTiles(tileArtifact) {
   // The shared tile scroller measures each list independently. Keep the headers fixed.
@@ -804,96 +804,7 @@ setInterval(() => { if (hasBack) document.getElementById('flip').classList.toggl
 `,
     }),
 
-    // 13) live-ascii-clock-tile
-    tileArtifact({
-      slug: 'live-ascii-clock-tile',
-      name: 'Live Block-ASCII Terminal Clock Tile',
-      description: 'Big Unicode block-character FIGlet digital clock (█▀█ ▀ █▀█) with live seconds, date, and ASCII day-progress bar! Pass `{ timezone?, label?, format24? }` or `{}`.',
-      tags: ['clock', 'ascii', 'terminal', 'crt', 'time', 'ambient', 'live'],
-      dataKeys: ['timezone', 'label', 'format24'],
-      defaultData: { timezone: 'America/Chicago', label: 'SYS // CLOCK' },
-      bgDark: 'linear-gradient(135deg, #030604, #08110b)',
-      bgLight: 'linear-gradient(135deg, #0b1220, #050914)',
-      extraCss: `.ac-pre{margin:0;font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:clamp(8px,5.4vmin,24px);line-height:1.06;color:#00ff66;text-shadow:0 0 12px rgba(0,255,102,.45);white-space:pre;text-align:center;letter-spacing:0.04em}.ac-bar{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:clamp(9px,4.6vmin,16px);color:#00e5ff;text-align:center;letter-spacing:0.06em}`,
-      html: `<div class="tile"><div class="face">
-        <div class="top"><span class="eyebrow" id="lbl">SYS // CLOCK</span><span class="pill" id="sec">00s</span></div>
-        <div class="mid" style="justify-content:center;align-items:center">
-          <pre class="ac-pre" id="ascii"></pre>
-          <div class="ac-bar" id="bar"></div>
-        </div>
-        <div class="foot"><span id="dt"></span><span id="tz"></span></div>
-      </div></div>`,
-      js: `
-const FONT = {
-  '0': ['███','█ █','█ █','█ █','███'],
-  '1': [' ██','  █','  █','  █','███'],
-  '2': ['███','  █','███','█  ','███'],
-  '3': ['███','  █','███','  █','███'],
-  '4': ['█ █','█ █','███','  █','  █'],
-  '5': ['███','█  ','███','  █','███'],
-  '6': ['███','█  ','███','█ █','███'],
-  '7': ['███','  █','  █','  █','  █'],
-  '8': ['███','█ █','███','█ █','███'],
-  '9': ['███','█ █','███','  █','███'],
-  ':': ['   ',' █ ','   ',' █ ','   '],
-  ' ': ['   ','   ','   ','   ','   '],
-};
-let cfg = { timezone: 'America/Chicago', label: 'SYS // CLOCK', format24: false };
-function renderAscii(str) {
-  const rows = ['', '', '', '', ''];
-  for (const ch of str) {
-    const g = FONT[ch] || FONT[' '];
-    for (let r = 0; r < 5; r++) rows[r] += g[r] + ' ';
-  }
-  return rows.map(r => r.trimEnd()).join('\\n');
-}
-function tick() {
-  const now = new Date();
-  let parts = [];
-  try {
-    parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: cfg.timezone, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: !cfg.format24
-    }).formatToParts(now);
-  } catch {
-    parts = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: !cfg.format24 }).formatToParts(now);
-  }
-  const get = t => (parts.find(p => p.type === t) || {}).value || '';
-  const hh = get('hour').padStart(2, '0');
-  const mm = get('minute').padStart(2, '0');
-  const ss = get('second').padStart(2, '0');
-  const dp = get('dayPeriod');
-  const colon = (Number(ss) % 2 === 0) ? ':' : ' ';
-  setText('ascii', renderAscii(hh + colon + mm));
-  setText('sec', ':' + ss + (dp ? ' ' + dp : ''));
-  const mins = now.getHours() * 60 + now.getMinutes();
-  const pct = Math.round((mins / 1440) * 100);
-  const w = 14, filled = Math.round((pct / 100) * w);
-  setText('bar', '[' + '█'.repeat(filled) + '░'.repeat(w - filled) + '] ' + pct + '%');
-  try {
-    setText('dt', now.toLocaleDateString('en-US', { timeZone: cfg.timezone, weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase());
-  } catch {
-    setText('dt', now.toDateString().toUpperCase());
-  }
-  setText('lbl', cfg.label || 'SYS // CLOCK');
-  setText('tz', String(cfg.timezone || 'LOCAL').split('/').pop().replace(/_/g, ' ').toUpperCase());
-}
-function render(raw) {
-  applyTheme(raw);
-  const d = raw || {};
-  cfg = {
-    timezone: d.timezone || 'America/Chicago',
-    label: d.label || d.clockLabel || 'SYS // CLOCK',
-    format24: Boolean(d.format24),
-  };
-  tick();
-}
-render(window.HERMES_DATA || {});
-window.addEventListener('hermes:data', e => render(e.detail || {}));
-setInterval(tick, 1000);
-`,
-    }),
-
-    // 14) auto-multi-photo-tile
+    // 13) auto-multi-photo-tile
     tileArtifact({
       slug: 'auto-multi-photo-tile',
       name: 'Auto Multi-Photo Storyboard & Captioned Gallery Live Tile',

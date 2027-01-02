@@ -87,9 +87,9 @@ export function createDefaultAutoQueries(location = process.env.HERMES_DISPLAY_L
     },
     {
       id: 'aq_oss_github',
-      label: 'Open-Source GitHub & Tech Clock',
+      label: 'GitHub & Hacker News',
       category: 'Dev',
-      query: 'Highlight an interesting trending open-source AI GitHub repository alongside Hacker News stories and a live ASCII terminal clock.',
+      query: 'Highlight an interesting trending open-source AI GitHub repository alongside Hacker News stories.',
       everyMinutes: 35,
       enabled: true,
       lastRunAt: null,

@@ -137,10 +137,6 @@ export const SAMPLE_PAYLOADS = {
       updatedAt: new Date().toISOString(),
     },
   },
-  'live-ascii-clock-tile': {
-    timezone: 'America/Chicago',
-    label: 'SYS // CLOCK',
-  },
   'auto-multi-photo-tile': {
     title: 'MINNEAPOLIS HIGHLIGHTS',
     layout: 'carousel',

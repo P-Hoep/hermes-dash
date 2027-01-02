@@ -1042,67 +1042,6 @@ startThinkingMotion(()=>setTimeout(tickLife,16500/(tune.speed||100)));
 `,
     }),
     tileArtifact({
-      slug: 'live-jumpscare-tile',
-      name: 'Live Visual Jumpscare Prank Tile',
-      description: 'Playful 100% SILENT visual-only animated TV jumpscare tile (zero audio)! Starts innocently calm for `delaySeconds` (default 2.2s), then suddenly lunges with a high-contrast animated SVG creature, strobe flash, and shake animation! Pass `{ style?: "skull"|"ghost"|"spider"|"glitch", delaySeconds?: 2.2, headline?: "BOO!", calmTitle?: "Checking status…" }`.',
-      tags: ['jumpscare', 'prank', 'spooky', 'halloween', 'fun', 'animation', 'scare'],
-      dataKeys: ['style', 'delaySeconds', 'headline', 'calmTitle'],
-      defaultData: { style: 'skull', delaySeconds: 2.2, headline: 'BOO!', calmTitle: 'Checking status…' },
-      bgDark: '#04050a',
-      bgLight: '#04050a',
-      extraCss: `
-.js-calm{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(135deg,#0f172a,#020617);transition:opacity .08s}
-.js-calm.gone{opacity:0;pointer-events:none}
-.js-ring{width:clamp(28px,14vmin,56px);height:clamp(28px,14vmin,56px);border:3px solid rgba(255,255,255,.18);border-top-color:#38bdf8;border-radius:50%;animation:jspin 1s linear infinite}
-@keyframes jspin{to{transform:rotate(360deg)}}
-.js-scare{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transform:scale(0.18);pointer-events:none;background:#000}
-.js-scare.active{opacity:1;animation:jlunge .18s cubic-bezier(.1,1.3,.3,1) forwards, jshake .09s linear .18s 12, jstrobe .11s steps(2,end) .15s 10}
-.js-art{width:82vmin;height:74vmin;max-width:96%;max-height:82%;filter:drop-shadow(0 0 28px rgba(239,68,68,.95))}
-.js-txt{font-size:clamp(24px,18vmin,86px);font-weight:900;letter-spacing:.08em;color:#fff;text-shadow:0 0 24px #ef4444,0 4px 0 #7f1d1d;margin-top:-4vmin}
-@keyframes jlunge{0%{transform:scale(0.18) rotate(-8deg)}70%{transform:scale(1.24) rotate(4deg)}100%{transform:scale(1.06) rotate(0deg)}}
-@keyframes jshake{0%{transform:translate(-10px,-6px) scale(1.08)}25%{transform:translate(12px,8px) scale(1.12)}50%{transform:translate(-12px,7px) scale(1.05)}75%{transform:translate(10px,-9px) scale(1.14)}100%{transform:translate(0,0) scale(1.06)}}
-@keyframes jstrobe{0%{background:#dc2626}50%{background:#000}100%{background:#fff}}
-`,
-      html: `<div class="tile">
-        <div class="js-calm" id="calm"><div class="js-ring"></div><div class="sub" id="clbl" style="color:rgba(255,255,255,.75)">Checking status…</div></div>
-        <div class="js-scare" id="scare"><div id="art" class="js-art"></div><div class="js-txt" id="hl">BOO!</div></div>
-      </div>`,
-      js: `
-const SVGS = {
-  skull: '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><path d="M100 12 C48 12 22 48 22 92 C22 122 38 140 52 150 L54 184 L146 184 L148 150 C162 140 178 122 178 92 C178 48 152 12 100 12 Z" fill="#f8fafc" stroke="#111" stroke-width="5"/><ellipse cx="68" cy="92" rx="22" ry="26" fill="#09090b"/><ellipse cx="132" cy="92" rx="22" ry="26" fill="#09090b"/><circle cx="68" cy="92" r="7" fill="#ef4444"/><circle cx="132" cy="92" r="7" fill="#ef4444"/><path d="M92 128 L100 108 L108 128 Z" fill="#09090b"/><path d="M62 156 L138 156 M74 146 L74 180 M92 146 L92 180 M108 146 L108 180 M126 146 L126 180" stroke="#09090b" stroke-width="6" stroke-linecap="round"/></svg>',
-  ghost: '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><path d="M35 185 L35 90 C35 40 62 14 100 14 C138 14 165 40 165 90 L165 185 L142 162 L120 185 L100 162 L80 185 L58 162 Z" fill="#e2e8f0"/><ellipse cx="72" cy="84" rx="16" ry="24" fill="#020617"/><ellipse cx="128" cy="84" rx="16" ry="24" fill="#020617"/><circle cx="72" cy="82" r="5" fill="#22d3ee"/><circle cx="128" cy="82" r="5" fill="#22d3ee"/><ellipse cx="100" cy="134" rx="24" ry="30" fill="#020617"/></svg>',
-  spider: '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><g stroke="#f8fafc" stroke-width="7" fill="none" stroke-linecap="round"><path d="M85 88 L35 40 L12 68"/><path d="M82 102 L22 92 L8 124"/><path d="M84 116 L28 142 L18 178"/><path d="M90 128 L48 172 L46 194"/><path d="M115 88 L165 40 L188 68"/><path d="M118 102 L178 92 L192 124"/><path d="M116 116 L172 142 L182 178"/><path d="M110 128 L152 172 L154 194"/></g><ellipse cx="100" cy="126" rx="34" ry="42" fill="#09090b" stroke="#ef4444" stroke-width="4"/><circle cx="100" cy="76" r="24" fill="#09090b" stroke="#ef4444" stroke-width="4"/><circle cx="88" cy="72" r="6" fill="#ef4444"/><circle cx="112" cy="72" r="6" fill="#ef4444"/><circle cx="96" cy="64" r="3.5" fill="#facc15"/><circle cx="104" cy="64" r="3.5" fill="#facc15"/></svg>',
-  glitch: '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><rect x="14" y="14" width="172" height="172" fill="#09090b" stroke="#22d3ee" stroke-width="6"/><rect x="34" y="54" width="44" height="34" fill="#ef4444"/><rect x="122" y="54" width="44" height="34" fill="#ef4444"/><rect x="48" y="64" width="14" height="14" fill="#fff"/><rect x="136" y="64" width="14" height="14" fill="#fff"/><path d="M36 132 L62 114 L82 144 L102 116 L122 144 L144 114 L166 134" stroke="#f8fafc" stroke-width="10" fill="none"/></svg>',
-};
-
-let timerId = null, loopId = null;
-function triggerScare(delayMs) {
-  clearTimeout(timerId); clearTimeout(loopId);
-  const calm = document.getElementById('calm'), scare = document.getElementById('scare');
-  calm.classList.remove('gone');
-  scare.classList.remove('active');
-  timerId = setTimeout(() => {
-    calm.classList.add('gone');
-    scare.classList.add('active');
-    loopId = setTimeout(() => triggerScare(Math.max(4000, delayMs)), 6500);
-  }, delayMs);
-}
-
-function render(raw) {
-  applyTheme(raw);
-  const d = raw || {};
-  const style = SVGS[String(d.style || 'skull').toLowerCase()] ? String(d.style).toLowerCase() : 'skull';
-  document.getElementById('art').innerHTML = SVGS[style];
-  setText('hl', d.headline || 'BOO!');
-  setText('clbl', d.calmTitle || 'Checking status…');
-  const delayMs = Math.max(400, Math.min(15000, Math.round((Number(d.delaySeconds) || 2.2) * 1000)));
-  triggerScare(delayMs);
-}
-render(window.HERMES_DATA || {});
-window.addEventListener('hermes:data', e => render(e.detail || {}));
-`,
-    }),
-    tileArtifact({
       slug: 'live-pixel-pet-world',
       name: 'Live Animated Pixel Aquarium & Pets Tile',
       description: 'Cute animated pixel-art habitat & companion Live Tile! Pass `{ scene?: "aquarium" | "cat" | "dog" | "bird" | "octopus", simTitle?: "..." }` — renders crisp live HTML5 Canvas pixel-art animation: swaying coral reef with swimming fish & bubbles (`aquarium`), playful pixel kitty batting yarn (`cat`), happy bouncing pixel pup chasing a ball (`dog`), singing pixel bird on a branch (`bird`), or blinking pixel octopus (`octopus`)!',
